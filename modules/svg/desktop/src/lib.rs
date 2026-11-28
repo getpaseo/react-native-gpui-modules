@@ -291,6 +291,8 @@ fn svg_node(node: &ComponentNode, output: &mut String) {
         return;
     }
     let mut attributes = String::new();
+    let is_radial_gradient = element == "radialGradient";
+    let is_gradient = element == "linearGradient" || is_radial_gradient;
     for name in [
         "id",
         "name",
@@ -302,6 +304,8 @@ fn svg_node(node: &ComponentNode, output: &mut String) {
         "y1",
         "x2",
         "y2",
+        "fx",
+        "fy",
         "cx",
         "cy",
         "r",
@@ -328,6 +332,9 @@ fn svg_node(node: &ComponentNode, output: &mut String) {
         "stopColor",
         "stopOpacity",
     ] {
+        if is_radial_gradient && matches!(name, "r" | "rx" | "ry" | "cy" | "fy") {
+            continue;
+        }
         if !svg_property_is_set(props, name) {
             continue;
         }
@@ -349,8 +356,10 @@ fn svg_node(node: &ComponentNode, output: &mut String) {
             };
             let value = if value.is_null() && matches!(name, "fill" | "stroke") {
                 Some("none".to_owned())
-            } else {
+            } else if matches!(name, "color" | "fill" | "stroke" | "stopColor") {
                 svg_value(value)
+            } else {
+                svg_scalar(value)
             };
             if let Some(value) = value {
                 attributes.push_str(&format!(" {attribute}=\"{}\"", svg_escape(&value)));
@@ -389,16 +398,49 @@ fn svg_node(node: &ComponentNode, output: &mut String) {
             .unwrap_or("miter");
         attributes.push_str(&format!(" stroke-linejoin=\"{join}\""));
     }
-    if let Some(matrix) = props.get("matrix").and_then(serde_json::Value::as_array) {
-        let component = |index: usize| matrix.get(index).and_then(serde_json::Value::as_f64);
-        let values = match matrix.len() {
-            6 => [0, 1, 2, 3, 4, 5],
-            16.. => [0, 1, 4, 5, 12, 13],
-            _ => [usize::MAX; 6],
+    if let Some([a, b, c, d, e, f]) = props
+        .get("matrix")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|matrix| matrix_values(matrix))
+    {
+        attributes.push_str(&format!(" transform=\"matrix({a} {b} {c} {d} {e} {f})\""));
+    }
+    let radial_scale_y = if is_radial_gradient {
+        append_radial_gradient_geometry(props, &mut attributes)
+    } else {
+        None
+    };
+    if is_gradient {
+        if let Some(units) = props
+            .get("gradientUnits")
+            .and_then(serde_json::Value::as_i64)
+        {
+            let units = if units == 1 {
+                "userSpaceOnUse"
+            } else {
+                "objectBoundingBox"
+            };
+            attributes.push_str(&format!(" gradientUnits=\"{units}\""));
         }
-        .map(component);
-        if let [Some(a), Some(b), Some(c), Some(d), Some(e), Some(f)] = values {
-            attributes.push_str(&format!(" transform=\"matrix({a} {b} {c} {d} {e} {f})\""));
+        let transform_matrix = props
+            .get("gradientTransform")
+            .and_then(serde_json::Value::as_array)
+            .and_then(|matrix| matrix_values(matrix));
+        match (transform_matrix, radial_scale_y) {
+            (Some([a, b, c, d, e, f]), Some(sy)) => {
+                attributes.push_str(&format!(
+                    " gradientTransform=\"matrix({a} {b} {c} {d} {e} {f}) scale(1 {sy})\""
+                ));
+            }
+            (Some([a, b, c, d, e, f]), None) => {
+                attributes.push_str(&format!(
+                    " gradientTransform=\"matrix({a} {b} {c} {d} {e} {f})\""
+                ));
+            }
+            (None, Some(sy)) => {
+                attributes.push_str(&format!(" gradientTransform=\"scale(1 {sy})\""));
+            }
+            (None, None) => {}
         }
     }
     if let Some(id) = props
@@ -425,6 +467,9 @@ fn svg_node(node: &ComponentNode, output: &mut String) {
     output.push_str(element);
     output.push_str(&attributes);
     output.push('>');
+    if is_gradient {
+        append_gradient_stops(props, output);
+    }
     if element == "feMerge" {
         for id in props
             .get("nodes")
@@ -442,6 +487,146 @@ fn svg_node(node: &ComponentNode, output: &mut String) {
     output.push_str("</");
     output.push_str(element);
     output.push('>');
+}
+
+fn matrix_values(matrix: &[serde_json::Value]) -> Option<[f64; 6]> {
+    let component = |index: usize| matrix.get(index).and_then(serde_json::Value::as_f64);
+    let values = match matrix.len() {
+        6 => [0, 1, 2, 3, 4, 5],
+        16.. => [0, 1, 4, 5, 12, 13],
+        _ => [usize::MAX; 6],
+    }
+    .map(component);
+    match values {
+        [Some(a), Some(b), Some(c), Some(d), Some(e), Some(f)] => Some([a, b, c, d, e, f]),
+        _ => None,
+    }
+}
+
+fn parse_svg_length(value: &serde_json::Value) -> Option<(f64, bool)> {
+    if let Some(number) = value.as_f64() {
+        return number.is_finite().then_some((number, false));
+    }
+    let text = value.as_str()?.trim();
+    if let Some(pct) = text.strip_suffix('%') {
+        let number = pct.trim().parse::<f64>().ok()?;
+        return number.is_finite().then_some((number, true));
+    }
+    let number = text.parse::<f64>().ok()?;
+    number.is_finite().then_some((number, false))
+}
+
+fn format_svg_length(number: f64, percent: bool) -> String {
+    let formatted = svg_number(number as f32);
+    if percent {
+        format!("{formatted}%")
+    } else {
+        formatted
+    }
+}
+
+/// Converts react-native-svg's `rx`/`ry` radial gradient radii into SVG `r`
+/// plus an optional `scale(1 ratio)` y-factor when `rx != ry`.
+fn append_radial_gradient_geometry(
+    props: &serde_json::Value,
+    attributes: &mut String,
+) -> Option<f64> {
+    let rx = props.get("rx").filter(|value| !value.is_null());
+    let ry = props.get("ry").filter(|value| !value.is_null());
+    let mut ratio: Option<f64> = None;
+
+    match (rx, ry) {
+        (Some(rx_val), Some(ry_val)) => {
+            match (parse_svg_length(rx_val), parse_svg_length(ry_val)) {
+                (Some((rx_n, _)), Some((ry_n, _))) if rx_n <= 0.0 || ry_n <= 0.0 => {
+                    attributes.push_str(" r=\"0\"");
+                }
+                (Some((rx_n, rx_pct)), Some((ry_n, ry_pct)))
+                    if rx_pct == ry_pct && (rx_n - ry_n).abs() > 1e-6 =>
+                {
+                    ratio = Some(ry_n / rx_n);
+                    if let Some(r_text) = svg_scalar(rx_val) {
+                        attributes.push_str(&format!(" r=\"{}\"", svg_escape(&r_text)));
+                    }
+                }
+                _ => {
+                    if let Some(r_text) = svg_scalar(rx_val) {
+                        attributes.push_str(&format!(" r=\"{}\"", svg_escape(&r_text)));
+                    }
+                }
+            }
+        }
+        (Some(radius), None) | (None, Some(radius)) => {
+            if let Some(r_text) = svg_scalar(radius) {
+                attributes.push_str(&format!(" r=\"{}\"", svg_escape(&r_text)));
+            }
+        }
+        (None, None) => {
+            if let Some(r_text) = props.get("r").and_then(svg_scalar) {
+                attributes.push_str(&format!(" r=\"{}\"", svg_escape(&r_text)));
+            }
+        }
+    }
+
+    let emit_y = |name: &str, default_pct: Option<f64>, attributes: &mut String| {
+        let raw = props.get(name).filter(|value| !value.is_null());
+        if let Some(scale_y) = ratio {
+            match raw.and_then(parse_svg_length) {
+                Some((value, pct)) => {
+                    attributes.push_str(&format!(
+                        " {name}=\"{}\"",
+                        format_svg_length(value / scale_y, pct)
+                    ));
+                    return;
+                }
+                None if raw.is_none() => {
+                    if let Some(default_val) = default_pct {
+                        attributes.push_str(&format!(
+                            " {name}=\"{}\"",
+                            format_svg_length(default_val / scale_y, true)
+                        ));
+                        return;
+                    }
+                }
+                None => {}
+            }
+        }
+        if let Some(text) = raw.and_then(svg_scalar) {
+            attributes.push_str(&format!(" {name}=\"{}\"", svg_escape(&text)));
+        }
+    };
+
+    emit_y("cy", Some(50.0), attributes);
+    emit_y("fy", None, attributes);
+    ratio
+}
+
+fn append_gradient_stops(props: &serde_json::Value, output: &mut String) {
+    let Some(stops) = props.get("gradient").and_then(serde_json::Value::as_array) else {
+        return;
+    };
+    for pair in stops.chunks_exact(2) {
+        let Some(offset) = pair[0].as_f64().filter(|value| value.is_finite()) else {
+            continue;
+        };
+        let Some(color) = pair[1].as_f64().filter(|value| value.is_finite()) else {
+            continue;
+        };
+        let argb = color.round() as i64 as u32;
+        let alpha = (argb >> 24) & 0xff;
+        let rgb = argb & 0x00ff_ffff;
+        output.push_str(&format!(
+            "<stop offset=\"{}\" stop-color=\"#{rgb:06x}\"",
+            svg_number(offset as f32)
+        ));
+        if alpha < 255 {
+            output.push_str(&format!(
+                " stop-opacity=\"{}\"",
+                svg_number(alpha as f32 / 255.0)
+            ));
+        }
+        output.push_str("/>");
+    }
 }
 
 fn filter_primitive_attributes(props: &serde_json::Value) -> String {
@@ -510,6 +695,28 @@ fn svg_property_is_set(props: &serde_json::Value, name: &str) -> bool {
                 .iter()
                 .any(|property| property.as_str() == Some(name))
         })
+}
+
+fn svg_scalar(value: &serde_json::Value) -> Option<String> {
+    if let Some(number) = value.as_f64() {
+        return Some(svg_number(number as f32));
+    }
+    if let Some(value) = value.as_str() {
+        return Some(value.to_owned());
+    }
+    if let Some(value) = value.as_array() {
+        return Some(
+            value
+                .iter()
+                .filter_map(svg_scalar)
+                .collect::<Vec<_>>()
+                .join(" "),
+        );
+    }
+    value
+        .get("payload")
+        .and_then(svg_scalar)
+        .or_else(|| value.get("value").and_then(svg_scalar))
 }
 
 fn svg_value(value: &serde_json::Value) -> Option<String> {
@@ -605,5 +812,91 @@ mod svg_paint_tests {
         let group = json!({"fill": null, "stroke": {"type": 2}, "propList": ["fill", "stroke"]});
         assert!(svg_property_is_set(&group, "fill"));
         assert!(svg_property_is_set(&group, "stroke"));
+    }
+
+    #[test]
+    fn gradient_elements_emit_stops_units_transforms_and_radial_geometry() {
+        use super::svg_document;
+        use react_native_gpui::extensions::ComponentNode;
+        use rn_gpui_sys::ffi::RectF;
+        use std::sync::Arc;
+
+        let node = |component: &str, props: serde_json::Value, children: Vec<ComponentNode>| {
+            ComponentNode {
+                component: component.into(),
+                tag: 1,
+                frame: RectF {
+                    x: 0.0,
+                    y: 0.0,
+                    w: 100.0,
+                    h: 40.0,
+                },
+                scale: (1.0, 1.0),
+                props: Arc::new(props),
+                parent: None,
+                children,
+            }
+        };
+
+        let root = node(
+            "RNSVGSvgView",
+            json!({}),
+            vec![node(
+                "RNSVGDefs",
+                json!({}),
+                vec![
+                    node(
+                        "RNSVGLinearGradient",
+                        json!({
+                            "name": "lin",
+                            "x1": -10,
+                            "y1": "0%",
+                            "x2": 110,
+                            "y2": "0%",
+                            "gradient": [0.0, 0x0009090b_u32, 1.0, -16185077_i64],
+                            "gradientUnits": 1,
+                            "gradientTransform": [0.0, 1.0, -1.0, 0.0, 1.0, 0.0]
+                        }),
+                        vec![],
+                    ),
+                    node(
+                        "RNSVGRadialGradient",
+                        json!({
+                            "name": "rad",
+                            "cx": "50%",
+                            "cy": "50%",
+                            "fx": "25%",
+                            "fy": "50%",
+                            "rx": "40%",
+                            "ry": "20%",
+                            "gradient": [0.0, -1_i64, 1.0, -16777216_i64],
+                            "gradientUnits": 0,
+                            "gradientTransform": []
+                        }),
+                        vec![],
+                    ),
+                ],
+            )],
+        );
+        let doc = svg_document(&root, root.frame, None);
+        assert!(doc.contains("x1=\"-10\""), "{doc}");
+        assert!(doc.contains("gradientUnits=\"userSpaceOnUse\""), "{doc}");
+        assert!(
+            doc.contains("gradientTransform=\"matrix(0 1 -1 0 1 0)\""),
+            "{doc}"
+        );
+        assert!(
+            doc.contains("<stop offset=\"0\" stop-color=\"#09090b\" stop-opacity=\"0\"/>"),
+            "{doc}"
+        );
+        assert!(
+            doc.contains("<stop offset=\"1\" stop-color=\"#09090b\"/>"),
+            "{doc}"
+        );
+        assert!(doc.contains("fx=\"25%\""), "{doc}");
+        assert!(doc.contains("r=\"40%\""), "{doc}");
+        assert!(doc.contains("cy=\"100%\""), "{doc}");
+        assert!(doc.contains("fy=\"100%\""), "{doc}");
+        assert!(doc.contains("gradientTransform=\"scale(1 0.5)\""), "{doc}");
     }
 }

@@ -474,4 +474,128 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn linear_and_radial_gradients_paint_stops_and_geometry() {
+        use serde_json::json;
+        let renderer = gpui::SvgRenderer::new(Arc::new(()));
+        let frame = RectF {
+            x: 0.0,
+            y: 0.0,
+            w: 100.0,
+            h: 40.0,
+        };
+        let rect = |id: &str| {
+            node(
+                "RNSVGRect",
+                json!({
+                    "x": 0,
+                    "y": 0,
+                    "width": "100%",
+                    "height": "100%",
+                    "fill": {"type": 1, "brushRef": id},
+                    "propList": ["fill"]
+                }),
+                vec![],
+            )
+        };
+        let linear = node(
+            "RNSVGSvgView",
+            json!({}),
+            vec![node(
+                "RNSVGGroup",
+                json!({"propList": []}),
+                vec![
+                    node(
+                        "RNSVGDefs",
+                        json!({}),
+                        vec![node(
+                            "RNSVGLinearGradient",
+                            json!({
+                                "name": "scrim",
+                                "x1": "0%",
+                                "y1": "0%",
+                                "x2": "100%",
+                                "y2": "0%",
+                                "gradient": [0.0, 0x0009090b_u32, 1.0, -16185077_i64],
+                                "gradientUnits": 0,
+                                "gradientTransform": []
+                            }),
+                            vec![],
+                        )],
+                    ),
+                    rect("scrim"),
+                ],
+            )],
+        );
+        let img = sampled_image(&renderer, &linear, frame, 1.0).expect("drawn");
+        let bytes = img.as_bytes(0).unwrap();
+        let pixel = |x: usize, y: usize| -> [u8; 4] {
+            let o = (y * 100 + x) * 4;
+            [bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]]
+        };
+        // BGRA: left edge is transparent, middle is semi-opaque, right edge is opaque #09090b.
+        assert!(pixel(1, 20)[3] < 20, "left alpha {:?}", pixel(1, 20));
+        assert!(
+            (90..=165).contains(&pixel(50, 20)[3]),
+            "mid alpha {:?}",
+            pixel(50, 20)
+        );
+        assert!(pixel(98, 20)[3] > 235, "right alpha {:?}", pixel(98, 20));
+        assert_eq!(pixel(98, 20)[2], 9);
+        assert_eq!(pixel(98, 20)[1], 9);
+        assert_eq!(pixel(98, 20)[0], 11);
+
+        let radial_frame = RectF {
+            x: 0.0,
+            y: 0.0,
+            w: 100.0,
+            h: 100.0,
+        };
+        let radial = node(
+            "RNSVGSvgView",
+            json!({}),
+            vec![node(
+                "RNSVGGroup",
+                json!({"propList": []}),
+                vec![
+                    node(
+                        "RNSVGDefs",
+                        json!({}),
+                        vec![node(
+                            "RNSVGRadialGradient",
+                            json!({
+                                "name": "rad",
+                                "cx": "50%",
+                                "cy": "50%",
+                                "fx": "25%",
+                                "fy": "50%",
+                                "rx": "45%",
+                                "ry": "15%",
+                                "gradient": [0.0, -1_i64, 1.0, -16777216_i64],
+                                "gradientUnits": 0,
+                                "gradientTransform": []
+                            }),
+                            vec![],
+                        )],
+                    ),
+                    rect("rad"),
+                ],
+            )],
+        );
+        let rad_img = sampled_image(&renderer, &radial, radial_frame, 1.0).expect("drawn");
+        let rad_bytes = rad_img.as_bytes(0).unwrap();
+        let rad_px = |x: usize, y: usize| -> [u8; 4] {
+            let o = (y * 100 + x) * 4;
+            [
+                rad_bytes[o],
+                rad_bytes[o + 1],
+                rad_bytes[o + 2],
+                rad_bytes[o + 3],
+            ]
+        };
+        assert!(rad_px(25, 50)[2] > 235, "focal {:?}", rad_px(25, 50));
+        assert!(rad_px(75, 50)[2] < 120, "opposite {:?}", rad_px(75, 50));
+        assert!(rad_px(50, 25)[2] < 10, "outside ry {:?}", rad_px(50, 25));
+    }
 }

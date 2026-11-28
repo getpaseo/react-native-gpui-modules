@@ -67,11 +67,16 @@ folly::dynamic svgPropsJson(const T& props) {
   RN_GPUI_COPY_SVG_PROP(y1);
   RN_GPUI_COPY_SVG_PROP(x2);
   RN_GPUI_COPY_SVG_PROP(y2);
+  RN_GPUI_COPY_SVG_PROP(fx);
+  RN_GPUI_COPY_SVG_PROP(fy);
   RN_GPUI_COPY_SVG_PROP(cx);
   RN_GPUI_COPY_SVG_PROP(cy);
   RN_GPUI_COPY_SVG_PROP(r);
   RN_GPUI_COPY_SVG_PROP(rx);
   RN_GPUI_COPY_SVG_PROP(ry);
+  RN_GPUI_COPY_SVG_PROP(gradient);
+  RN_GPUI_COPY_SVG_PROP(gradientUnits);
+  RN_GPUI_COPY_SVG_PROP(gradientTransform);
   RN_GPUI_COPY_SVG_PROP(width);
   RN_GPUI_COPY_SVG_PROP(height);
   RN_GPUI_COPY_SVG_PROP(vbWidth);

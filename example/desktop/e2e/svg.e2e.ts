@@ -205,3 +205,89 @@ test('an SVG icon has the same antialiased edge and place as Chrome draws', asyn
   console.log('svg edge mismatches', JSON.stringify(mismatches));
   expect(Math.max(...Object.values(mismatches))).toBeLessThanOrEqual(8);
 });
+
+test('SVG linear and radial gradients paint stops, units, transforms, and focal/elliptical props', async () => {
+  await launch('GPUISvgGradientFixture');
+  await desktopExpect(app.getByTestId('svg-linear-scrim')).toBeVisible();
+
+  const sample = async (testID: string, logicalWidth: number) => {
+    const png = await app.getByTestId(testID).screenshot();
+    const image = PNG.sync.read(png);
+    const scale = image.width / logicalWidth;
+    const at = (x: number, y: number) => {
+      const o =
+        (Math.floor(y * scale) * image.width + Math.floor(x * scale)) * 4;
+      return [image.data[o], image.data[o + 1], image.data[o + 2]];
+    };
+    return { png, at };
+  };
+
+  // Large SVGs rasterise on a background thread; wait briefly for the scrim to paint.
+  const deadline = Date.now() + 3000;
+  let scrim = await sample('svg-linear-scrim', 120);
+  while (scrim.at(116, 20)[0] > 40 && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 50));
+    scrim = await sample('svg-linear-scrim', 120);
+  }
+  if (process.env.SVG_GRADIENT_OUT_DIR) {
+    fs.mkdirSync(process.env.SVG_GRADIENT_OUT_DIR, { recursive: true });
+    fs.writeFileSync(
+      path.join(process.env.SVG_GRADIENT_OUT_DIR, 'scrim.png'),
+      scrim.png,
+    );
+    fs.writeFileSync(
+      path.join(process.env.SVG_GRADIENT_OUT_DIR, 'all.png'),
+      await app.getByTestId('svg-gradient-root').screenshot(),
+    );
+  }
+
+  const [scrimLeftR, scrimLeftG, scrimLeftB] = scrim.at(4, 20);
+  const [scrimMidR] = scrim.at(60, 20);
+  const [scrimRightR, scrimRightG, scrimRightB] = scrim.at(116, 20);
+  expect(scrimLeftR).toBeGreaterThan(215);
+  expect(scrimLeftG).toBeLessThan(85);
+  expect(scrimLeftB).toBeLessThan(85);
+  expect(scrimMidR).toBeGreaterThan(90);
+  expect(scrimMidR).toBeLessThan(170);
+  expect(scrimRightR).toBeLessThan(25);
+  expect(scrimRightG).toBeLessThan(25);
+  expect(scrimRightB).toBeLessThan(25);
+
+  const userSpace = await sample('svg-linear-user-space', 100);
+  expect(userSpace.at(10, 20)[0]).toBeGreaterThan(240);
+  expect(userSpace.at(10, 20)[2]).toBeLessThan(15);
+  expect(userSpace.at(50, 20)[0]).toBeGreaterThan(90);
+  expect(userSpace.at(50, 20)[0]).toBeLessThan(170);
+  expect(userSpace.at(50, 20)[2]).toBeGreaterThan(90);
+  expect(userSpace.at(50, 20)[2]).toBeLessThan(170);
+  expect(userSpace.at(90, 20)[2]).toBeGreaterThan(240);
+  expect(userSpace.at(90, 20)[0]).toBeLessThan(15);
+
+  const transformed = await sample('svg-linear-transform', 100);
+  expect(transformed.at(50, 4)[1]).toBeGreaterThan(220);
+  expect(transformed.at(50, 4)[2]).toBeLessThan(40);
+  expect(transformed.at(50, 36)[2]).toBeGreaterThan(220);
+  expect(transformed.at(50, 36)[1]).toBeLessThan(40);
+
+  const stroked = await sample('svg-gradient-stroke', 100);
+  expect(stroked.at(10, 20)[0]).toBeGreaterThan(220);
+  expect(stroked.at(10, 20)[1]).toBeLessThan(35);
+  expect(stroked.at(90, 20)[1]).toBeGreaterThan(220);
+  expect(stroked.at(90, 20)[0]).toBeLessThan(35);
+  expect(stroked.at(50, 20)[0]).toBeGreaterThan(240);
+
+  const radial = await sample('svg-radial-r', 100);
+  expect(radial.at(50, 50)[0]).toBeGreaterThan(240);
+  expect(radial.at(50, 50)[1]).toBeGreaterThan(240);
+  expect(radial.at(50, 50)[2]).toBeGreaterThan(240);
+  expect(radial.at(15, 50)[0]).toBeLessThan(15);
+  expect(radial.at(15, 50)[2]).toBeGreaterThan(240);
+
+  const focal = await sample('svg-radial-focal', 100);
+  expect(focal.at(25, 50)[0]).toBeGreaterThan(235);
+  expect(focal.at(75, 50)[0]).toBeLessThan(120);
+
+  const elliptical = await sample('svg-radial-elliptical', 100);
+  expect(elliptical.at(25, 50)[0]).toBeGreaterThan(70);
+  expect(elliptical.at(50, 25)[0]).toBeLessThan(10);
+});

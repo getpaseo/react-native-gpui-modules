@@ -70,6 +70,8 @@ const fixtures = {
     require('./src/fixtures/SvgEdgeFixture').SvgEdgeFixture,
   GPUISvgFilterFixture: () =>
     require('./src/fixtures/SvgFilterFixture').SvgFilterFixture,
+  GPUISvgGradientFixture: () =>
+    require('./src/fixtures/SvgGradientFixture').SvgGradientFixture,
   CssAnimationsFixture: () => () =>
     React.createElement(
       View,

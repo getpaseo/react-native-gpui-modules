@@ -2,6 +2,12 @@
 
 All notable changes to `@react-native-gpui/svg` are listed here. Each version's section becomes the notes of its GitHub release.
 
+## Unreleased
+
+- Forward `gradient` stops, `gradientUnits`, and `gradientTransform` from Fabric gradient props and emit `<stop>` elements (with `stop-color` and `stop-opacity`), `gradientUnits`, and `gradientTransform` for `LinearGradient` and `RadialGradient`.
+- Forward `fx` and `fy` and translate `RadialGradient`'s `rx`/`ry` props into SVG `r` (and `scale(1 ratio)` for elliptical gradients).
+- Format non-color numeric attributes as numbers rather than ARGB colors so negative gradient or shape coordinates are preserved.
+
 ## 15.15.0-alpha.1 - 2026-11-12
 
 - A drawing is looked up by a structural hash of its props, children, frame size and scale, so a render that finds it builds no document string. Before, every render built and escaped the whole SVG document just to hash it, even when the raster was cached.
