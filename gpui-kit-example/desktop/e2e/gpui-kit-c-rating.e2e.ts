@@ -2,53 +2,41 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "Rating",
-  "id": "rating",
-  "props": [
+  name: 'Rating',
+  id: 'rating',
+  props: [
     {
-      "name": "withSize",
-      "control": "enum",
-      "options": [
-        "xsmall",
-        "small",
-        "medium",
-        "large"
-      ]
+      name: 'withSize',
+      control: 'enum',
+      options: ['xsmall', 'small', 'medium', 'large'],
     },
     {
-      "name": "disabled",
-      "control": "toggle"
+      name: 'disabled',
+      control: 'toggle',
     },
     {
-      "name": "color",
-      "control": "color"
+      name: 'color',
+      control: 'color',
     },
     {
-      "name": "value",
-      "control": "number"
+      name: 'value',
+      control: 'number',
     },
     {
-      "name": "max",
-      "control": "number"
+      name: 'max',
+      control: 'number',
     },
     {
-      "name": "size",
-      "control": "enum",
-      "options": [
-        "xsmall",
-        "small",
-        "medium",
-        "large"
-      ]
+      name: 'size',
+      control: 'enum',
+      options: ['xsmall', 'small', 'medium', 'large'],
     },
     {
-      "name": "customSize",
-      "control": "number"
-    }
+      name: 'customSize',
+      control: 'number',
+    },
   ],
-  "events": [
-    "onChange"
-  ],
-  "commands": [],
-  "typed": false
+  events: ['onChange'],
+  commands: [],
+  typed: false,
 });

@@ -2,33 +2,28 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "Spinner",
-  "id": "spinner",
-  "props": [
+  name: 'Spinner',
+  id: 'spinner',
+  props: [
     {
-      "name": "icon",
-      "control": "icon"
+      name: 'icon',
+      control: 'icon',
     },
     {
-      "name": "color",
-      "control": "color"
+      name: 'color',
+      control: 'color',
     },
     {
-      "name": "size",
-      "control": "enum",
-      "options": [
-        "xsmall",
-        "small",
-        "medium",
-        "large"
-      ]
+      name: 'size',
+      control: 'enum',
+      options: ['xsmall', 'small', 'medium', 'large'],
     },
     {
-      "name": "customSize",
-      "control": "number"
-    }
+      name: 'customSize',
+      control: 'number',
+    },
   ],
-  "events": [],
-  "commands": [],
-  "typed": false
+  events: [],
+  commands: [],
+  typed: false,
 });

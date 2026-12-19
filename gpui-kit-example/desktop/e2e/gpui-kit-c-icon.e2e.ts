@@ -2,41 +2,36 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "Icon",
-  "id": "icon",
-  "props": [
+  name: 'Icon',
+  id: 'icon',
+  props: [
     {
-      "name": "name",
-      "control": "icon"
+      name: 'name',
+      control: 'icon',
     },
     {
-      "name": "scale",
-      "control": "number"
+      name: 'scale',
+      control: 'number',
     },
     {
-      "name": "rotate",
-      "control": "number"
+      name: 'rotate',
+      control: 'number',
     },
     {
-      "name": "size",
-      "control": "enum",
-      "options": [
-        "xsmall",
-        "small",
-        "medium",
-        "large"
-      ]
+      name: 'size',
+      control: 'enum',
+      options: ['xsmall', 'small', 'medium', 'large'],
     },
     {
-      "name": "color",
-      "control": "color"
+      name: 'color',
+      control: 'color',
     },
     {
-      "name": "customSize",
-      "control": "number"
-    }
+      name: 'customSize',
+      control: 'number',
+    },
   ],
-  "events": [],
-  "commands": [],
-  "typed": false
+  events: [],
+  commands: [],
+  typed: false,
 });

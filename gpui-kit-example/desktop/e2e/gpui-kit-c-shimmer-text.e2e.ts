@@ -2,39 +2,39 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "ShimmerText",
-  "id": "shimmer-text",
-  "props": [
+  name: 'ShimmerText',
+  id: 'shimmer-text',
+  props: [
     {
-      "name": "spreadPixels",
-      "control": "number"
+      name: 'spreadPixels',
+      control: 'number',
     },
     {
-      "name": "text",
-      "control": "text"
+      name: 'text',
+      control: 'text',
     },
     {
-      "name": "duration",
-      "control": "number"
+      name: 'duration',
+      control: 'number',
     },
     {
-      "name": "highlightColor",
-      "control": "color"
+      name: 'highlightColor',
+      control: 'color',
     },
     {
-      "name": "spread",
-      "control": "number"
+      name: 'spread',
+      control: 'number',
     },
     {
-      "name": "reverse",
-      "control": "toggle"
+      name: 'reverse',
+      control: 'toggle',
     },
     {
-      "name": "once",
-      "control": "toggle"
-    }
+      name: 'once',
+      control: 'toggle',
+    },
   ],
-  "events": [],
-  "commands": [],
-  "typed": false
+  events: [],
+  commands: [],
+  typed: false,
 });

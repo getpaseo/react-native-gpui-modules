@@ -2,67 +2,60 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "Switch",
-  "id": "switch",
-  "props": [
+  name: 'Switch',
+  id: 'switch',
+  props: [
     {
-      "name": "checked",
-      "control": "toggle"
+      name: 'checked',
+      control: 'toggle',
     },
     {
-      "name": "label",
-      "control": "text"
+      name: 'label',
+      control: 'text',
     },
     {
-      "name": "accessibilityLabel",
-      "control": "text"
+      name: 'accessibilityLabel',
+      control: 'text',
     },
     {
-      "name": "color",
-      "control": "color"
+      name: 'color',
+      control: 'color',
     },
     {
-      "name": "tooltip",
-      "control": "text"
+      name: 'tooltip',
+      control: 'text',
     },
     {
-      "name": "tooltipShowDelay",
-      "control": "number"
+      name: 'tooltipShowDelay',
+      control: 'number',
     },
     {
-      "name": "tabStop",
-      "control": "toggle"
+      name: 'tabStop',
+      control: 'toggle',
     },
     {
-      "name": "tabOrder",
-      "control": "number"
+      name: 'tabOrder',
+      control: 'number',
     },
     {
-      "name": "size",
-      "control": "enum",
-      "options": [
-        "xsmall",
-        "small",
-        "medium",
-        "large"
-      ]
+      name: 'size',
+      control: 'enum',
+      options: ['xsmall', 'small', 'medium', 'large'],
     },
     {
-      "name": "disabled",
-      "control": "toggle"
+      name: 'disabled',
+      control: 'toggle',
     },
     {
-      "name": "focusRing",
-      "control": "toggle"
+      name: 'focusRing',
+      control: 'toggle',
     },
     {
-      "name": "customSize",
-      "control": "number"
-    }
+      name: 'customSize',
+      control: 'number',
+    },
   ],
-  "events": [
-    "onChange"
-  ],
-  "commands": [],
-  "typed": false
+  events: ['onChange'],
+  commands: [],
+  typed: false,
 });

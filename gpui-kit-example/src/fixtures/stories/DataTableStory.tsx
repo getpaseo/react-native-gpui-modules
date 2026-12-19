@@ -19,7 +19,12 @@ import { StoryFrame, StoryToolbar, theme, writeClipboard } from './StoryKit';
  * "Rows: 1,000,000" is not offered: every cell crosses the bridge as a prop.
  */
 type Quote = (typeof STOCKS)[number];
-type Stock = Quote & { id: number; symbol: string; market: string; name: string };
+type Stock = Quote & {
+  id: number;
+  symbol: string;
+  market: string;
+  name: string;
+};
 
 let nextId = 0;
 
@@ -331,7 +336,12 @@ export function DataTableStory() {
             return stock;
           const price = 5 + Math.random() * 994;
           const changePercent = (Math.random() - 0.5) * 0.2;
-          return { ...stock, price, changePercent, change: price * changePercent };
+          return {
+            ...stock,
+            price,
+            changePercent,
+            change: price * changePercent,
+          };
         }),
       );
     }, 33);
@@ -371,7 +381,8 @@ export function DataTableStory() {
     const byId = (a: Stock, b: Stock) => a.id - b.id;
     const order = (value: (stock: Stock) => number | string) =>
       descending
-        ? (a: Stock, b: Stock) => (value(b) > value(a) ? 1 : value(b) < value(a) ? -1 : 0)
+        ? (a: Stock, b: Stock) =>
+            value(b) > value(a) ? 1 : value(b) < value(a) ? -1 : 0
         : byId;
     if (key === 'id') setStocks(current => [...current].sort(order(s => s.id)));
     else if (key === 'symbol')
@@ -380,7 +391,11 @@ export function DataTableStory() {
       setStocks(current => [...current].sort(order(s => s.change)));
   };
 
-  const check = (label: string, checked: boolean, onSelect: () => void): MenuEntry => ({
+  const check = (
+    label: string,
+    checked: boolean,
+    onSelect: () => void,
+  ): MenuEntry => ({
     label,
     checked,
     onSelect,
@@ -392,7 +407,9 @@ export function DataTableStory() {
       lines.push(
         columns
           .map(column => formatCell(stock, column.key)?.[0] ?? '')
-          .map(text => (/[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text))
+          .map(text =>
+            /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text,
+          )
           .join(','),
       );
     writeClipboard(lines.join('\n'));
@@ -441,7 +458,9 @@ export function DataTableStory() {
                 [16, '16'],
                 [32, '32'],
               ].map(([count, label]) =>
-                check(label as string, extra === count, () => setExtra(count as number)),
+                check(label as string, extra === count, () =>
+                  setExtra(count as number),
+                ),
               ),
             },
             {
@@ -451,16 +470,22 @@ export function DataTableStory() {
                 check('Column Resize', flags.resize, () => toggle('resize')),
                 check('Column Order', flags.order, () => toggle('order')),
                 check('Sortable', flags.sortable, () => toggle('sortable')),
-                check('Column Selectable', flags.column, () => toggle('column')),
+                check('Column Selectable', flags.column, () =>
+                  toggle('column'),
+                ),
                 check('Row Selectable', flags.row, () => toggle('row')),
                 check('Cell Selectable', flags.cell, () => toggle('cell')),
                 check('Row Header', flags.header, () => toggle('header')),
                 check('Fixed Column', flags.fixed, () => toggle('fixed')),
                 { separator: true },
                 check('Striped Rows', stripe, () => setStripe(value => !value)),
-                check('Loading', fullLoading, () => setFullLoading(value => !value)),
+                check('Loading', fullLoading, () =>
+                  setFullLoading(value => !value),
+                ),
                 check('Lazy Load', lazy, () => setLazy(value => !value)),
-                check('Refresh Data', refresh, () => setRefresh(value => !value)),
+                check('Refresh Data', refresh, () =>
+                  setRefresh(value => !value),
+                ),
                 check('Group Headers', flags.groups, () => toggle('groups')),
                 { separator: true },
                 {
@@ -562,7 +587,9 @@ export function DataTableStory() {
             }}
           >
             <Foot>{`Total · ${stocks.length} rows · ${columns.length} columns`}</Foot>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+            >
               {loadingMore ? <Spinner size="xsmall" /> : null}
               <Foot>
                 {`Current · rows ${visible[0]}..${visible[1]} · columns ${visible[2]}..${visible[3]}`}

@@ -2,214 +2,209 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "Input",
-  "id": "input",
-  "props": [
+  name: 'Input',
+  id: 'input',
+  props: [
     {
-      "name": "accessibilityId",
-      "control": "text"
+      name: 'accessibilityId',
+      control: 'text',
     },
     {
-      "name": "appearance",
-      "control": "toggle"
+      name: 'appearance',
+      control: 'toggle',
     },
     {
-      "name": "bordered",
-      "control": "toggle"
+      name: 'bordered',
+      control: 'toggle',
     },
     {
-      "name": "focusBordered",
-      "control": "toggle"
+      name: 'focusBordered',
+      control: 'toggle',
     },
     {
-      "name": "cleanable",
-      "control": "toggle"
+      name: 'cleanable',
+      control: 'toggle',
     },
     {
-      "name": "maskToggle",
-      "control": "toggle"
+      name: 'maskToggle',
+      control: 'toggle',
     },
     {
-      "name": "contentType",
-      "control": "enum",
-      "options": [
-        "name",
-        "name-prefix",
-        "given-name",
-        "middle-name",
-        "family-name",
-        "name-suffix",
-        "nickname",
-        "job-title",
-        "organization-name",
-        "location",
-        "full-street-address",
-        "street-address-line1",
-        "street-address-line2",
-        "address-city",
-        "address-state",
-        "address-city-and-state",
-        "sublocality",
-        "country-name",
-        "postal-code",
-        "telephone-number",
-        "email-address",
-        "url",
-        "credit-card-number",
-        "credit-card-name",
-        "credit-card-given-name",
-        "credit-card-middle-name",
-        "credit-card-family-name",
-        "credit-card-security-code",
-        "credit-card-expiration",
-        "credit-card-expiration-month",
-        "credit-card-expiration-year",
-        "credit-card-type",
-        "username",
-        "password",
-        "new-password",
-        "one-time-code",
-        "shipment-tracking-number",
-        "flight-number",
-        "date-time",
-        "birthdate",
-        "birthdate-day",
-        "birthdate-month",
-        "birthdate-year",
-        "cellular-eid",
-        "cellular-imei"
-      ]
+      name: 'contentType',
+      control: 'enum',
+      options: [
+        'name',
+        'name-prefix',
+        'given-name',
+        'middle-name',
+        'family-name',
+        'name-suffix',
+        'nickname',
+        'job-title',
+        'organization-name',
+        'location',
+        'full-street-address',
+        'street-address-line1',
+        'street-address-line2',
+        'address-city',
+        'address-state',
+        'address-city-and-state',
+        'sublocality',
+        'country-name',
+        'postal-code',
+        'telephone-number',
+        'email-address',
+        'url',
+        'credit-card-number',
+        'credit-card-name',
+        'credit-card-given-name',
+        'credit-card-middle-name',
+        'credit-card-family-name',
+        'credit-card-security-code',
+        'credit-card-expiration',
+        'credit-card-expiration-month',
+        'credit-card-expiration-year',
+        'credit-card-type',
+        'username',
+        'password',
+        'new-password',
+        'one-time-code',
+        'shipment-tracking-number',
+        'flight-number',
+        'date-time',
+        'birthdate',
+        'birthdate-day',
+        'birthdate-month',
+        'birthdate-year',
+        'cellular-eid',
+        'cellular-imei',
+      ],
     },
     {
-      "name": "disabled",
-      "control": "toggle"
+      name: 'disabled',
+      control: 'toggle',
     },
     {
-      "name": "readonly",
-      "control": "toggle"
+      name: 'readonly',
+      control: 'toggle',
     },
     {
-      "name": "tabOrder",
-      "control": "number"
+      name: 'tabOrder',
+      control: 'number',
     },
     {
-      "name": "size",
-      "control": "enum",
-      "options": [
-        "xsmall",
-        "small",
-        "medium",
-        "large"
-      ]
+      name: 'size',
+      control: 'enum',
+      options: ['xsmall', 'small', 'medium', 'large'],
     },
     {
-      "name": "selected",
-      "control": "toggle"
+      name: 'selected',
+      control: 'toggle',
     },
     {
-      "name": "secondarySelected",
-      "control": "toggle"
+      name: 'secondarySelected',
+      control: 'toggle',
     },
     {
-      "name": "open",
-      "control": "toggle"
+      name: 'open',
+      control: 'toggle',
     },
     {
-      "name": "focusRing",
-      "control": "toggle"
+      name: 'focusRing',
+      control: 'toggle',
     },
     {
-      "name": "customSize",
-      "control": "number"
+      name: 'customSize',
+      control: 'number',
     },
     {
-      "name": "contextMenuEnabled",
-      "control": "toggle"
+      name: 'contextMenuEnabled',
+      control: 'toggle',
     },
     {
-      "name": "foldBackground",
-      "control": "color"
+      name: 'foldBackground',
+      control: 'color',
     },
     {
-      "name": "placeholder",
-      "control": "text"
+      name: 'placeholder',
+      control: 'text',
     },
     {
-      "name": "cleanOnEscape",
-      "control": "toggle"
+      name: 'cleanOnEscape',
+      control: 'toggle',
     },
     {
-      "name": "submitOnEnter",
-      "control": "toggle"
+      name: 'submitOnEnter',
+      control: 'toggle',
     },
     {
-      "name": "showWhitespaces",
-      "control": "toggle"
+      name: 'showWhitespaces',
+      control: 'toggle',
     },
     {
-      "name": "scrollBeyondLastLine",
-      "control": "number"
+      name: 'scrollBeyondLastLine',
+      control: 'number',
     },
     {
-      "name": "cursorSurroundingLines",
-      "control": "number"
+      name: 'cursorSurroundingLines',
+      control: 'number',
     },
     {
-      "name": "maskPattern",
-      "control": "text"
+      name: 'maskPattern',
+      control: 'text',
     },
     {
-      "name": "masked",
-      "control": "toggle"
+      name: 'masked',
+      control: 'toggle',
     },
     {
-      "name": "pattern",
-      "control": "text"
+      name: 'pattern',
+      control: 'text',
     },
     {
-      "name": "step",
-      "control": "number"
+      name: 'step',
+      control: 'number',
     },
     {
-      "name": "min",
-      "control": "number"
+      name: 'min',
+      control: 'number',
     },
     {
-      "name": "max",
-      "control": "number"
+      name: 'max',
+      control: 'number',
     },
     {
-      "name": "loading",
-      "control": "toggle"
-    }
+      name: 'loading',
+      control: 'toggle',
+    },
   ],
-  "events": [
-    "onPaste",
-    "onTokenClick",
-    "onTokenHover",
-    "onValidationFail",
-    "onSelectionHoldChange",
-    "onTokenNeeded",
-    "onAddonPress",
-    "onChange",
-    "onSubmit",
-    "onFocus",
-    "onBlur"
+  events: [
+    'onPaste',
+    'onTokenClick',
+    'onTokenHover',
+    'onValidationFail',
+    'onSelectionHoldChange',
+    'onTokenNeeded',
+    'onAddonPress',
+    'onChange',
+    'onSubmit',
+    'onFocus',
+    'onBlur',
   ],
-  "commands": [
-    "focus",
-    "select-all",
-    "unselect",
-    "clean",
-    "insert",
-    "replace-all",
-    "set-cursor-position",
-    "set-scroll-offset",
-    "set-selected-range",
-    "set-selected-range-with-direction",
-    "set-search-query",
-    "insert-token",
-    "hold-selection"
+  commands: [
+    'focus',
+    'select-all',
+    'unselect',
+    'clean',
+    'insert',
+    'replace-all',
+    'set-cursor-position',
+    'set-scroll-offset',
+    'set-selected-range',
+    'set-selected-range-with-direction',
+    'set-search-query',
+    'insert-token',
+    'hold-selection',
   ],
-  "typed": true
+  typed: true,
 });

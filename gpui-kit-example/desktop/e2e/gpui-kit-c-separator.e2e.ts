@@ -2,32 +2,29 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "Separator",
-  "id": "separator",
-  "props": [
+  name: 'Separator',
+  id: 'separator',
+  props: [
     {
-      "name": "orientation",
-      "control": "enum",
-      "options": [
-        "horizontal",
-        "vertical"
-      ]
+      name: 'orientation',
+      control: 'enum',
+      options: ['horizontal', 'vertical'],
     },
     {
-      "name": "label",
-      "control": "text"
+      name: 'label',
+      control: 'text',
     },
     {
-      "name": "color",
-      "control": "color"
+      name: 'color',
+      control: 'color',
     },
     {
-      "name": "dashed",
-      "control": "toggle"
-    }
+      name: 'dashed',
+      control: 'toggle',
+    },
   ],
-  "events": [],
-  "commands": [],
-  "typed": false,
-  "unsized": true
+  events: [],
+  commands: [],
+  typed: false,
+  unsized: true,
 });

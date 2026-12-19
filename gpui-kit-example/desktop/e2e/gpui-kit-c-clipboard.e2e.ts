@@ -2,40 +2,33 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "Clipboard",
-  "id": "clipboard",
-  "props": [
+  name: 'Clipboard',
+  id: 'clipboard',
+  props: [
     {
-      "name": "tooltip",
-      "control": "text"
+      name: 'tooltip',
+      control: 'text',
     },
     {
-      "name": "tooltipShowDelay",
-      "control": "number"
+      name: 'tooltipShowDelay',
+      control: 'number',
     },
     {
-      "name": "value",
-      "control": "text"
+      name: 'value',
+      control: 'text',
     },
     {
-      "name": "size",
-      "control": "enum",
-      "options": [
-        "xsmall",
-        "small",
-        "medium",
-        "large"
-      ]
+      name: 'size',
+      control: 'enum',
+      options: ['xsmall', 'small', 'medium', 'large'],
     },
     {
-      "name": "customSize",
-      "control": "number"
-    }
+      name: 'customSize',
+      control: 'number',
+    },
   ],
-  "events": [
-    "onCopied"
-  ],
-  "commands": [],
-  "typed": false,
-  "click": false
+  events: ['onCopied'],
+  commands: [],
+  typed: false,
+  click: false,
 });

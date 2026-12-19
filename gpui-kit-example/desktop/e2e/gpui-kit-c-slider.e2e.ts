@@ -2,58 +2,55 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "Slider",
-  "id": "slider",
-  "props": [
+  name: 'Slider',
+  id: 'slider',
+  props: [
     {
-      "name": "logarithmic",
-      "control": "toggle"
+      name: 'logarithmic',
+      control: 'toggle',
     },
     {
-      "name": "defaultEnd",
-      "control": "number"
+      name: 'defaultEnd',
+      control: 'number',
     },
     {
-      "name": "defaultValue",
-      "control": "number"
+      name: 'defaultValue',
+      control: 'number',
     },
     {
-      "name": "step",
-      "control": "number"
+      name: 'step',
+      control: 'number',
     },
     {
-      "name": "maximum",
-      "control": "number"
+      name: 'maximum',
+      control: 'number',
     },
     {
-      "name": "minimum",
-      "control": "number"
+      name: 'minimum',
+      control: 'number',
     },
     {
-      "name": "horizontal",
-      "control": "toggle"
+      name: 'horizontal',
+      control: 'toggle',
     },
     {
-      "name": "vertical",
-      "control": "toggle"
+      name: 'vertical',
+      control: 'toggle',
     },
     {
-      "name": "disabled",
-      "control": "toggle"
+      name: 'disabled',
+      control: 'toggle',
     },
     {
-      "name": "accessibilityLabel",
-      "control": "text"
+      name: 'accessibilityLabel',
+      control: 'text',
     },
     {
-      "name": "reverse",
-      "control": "toggle"
-    }
+      name: 'reverse',
+      control: 'toggle',
+    },
   ],
-  "events": [
-    "onChange",
-    "onRelease"
-  ],
-  "commands": [],
-  "typed": false
+  events: ['onChange', 'onRelease'],
+  commands: [],
+  typed: false,
 });

@@ -2,25 +2,23 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "Link",
-  "id": "link",
-  "props": [
+  name: 'Link',
+  id: 'link',
+  props: [
     {
-      "name": "text",
-      "control": "text"
+      name: 'text',
+      control: 'text',
     },
     {
-      "name": "href",
-      "control": "text"
+      name: 'href',
+      control: 'text',
     },
     {
-      "name": "disabled",
-      "control": "toggle"
-    }
+      name: 'disabled',
+      control: 'toggle',
+    },
   ],
-  "events": [
-    "onPress"
-  ],
-  "commands": [],
-  "typed": false
+  events: ['onPress'],
+  commands: [],
+  typed: false,
 });

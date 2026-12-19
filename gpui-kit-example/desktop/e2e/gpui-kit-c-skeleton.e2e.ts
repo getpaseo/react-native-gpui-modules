@@ -2,15 +2,15 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "Skeleton",
-  "id": "skeleton",
-  "props": [
+  name: 'Skeleton',
+  id: 'skeleton',
+  props: [
     {
-      "name": "secondary",
-      "control": "toggle"
-    }
+      name: 'secondary',
+      control: 'toggle',
+    },
   ],
-  "events": [],
-  "commands": [],
-  "typed": false
+  events: [],
+  commands: [],
+  typed: false,
 });

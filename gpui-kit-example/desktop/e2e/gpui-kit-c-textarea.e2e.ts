@@ -2,154 +2,146 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "Textarea",
-  "id": "textarea",
-  "props": [
+  name: 'Textarea',
+  id: 'textarea',
+  props: [
     {
-      "name": "autoGrowMax",
-      "control": "number"
+      name: 'autoGrowMax',
+      control: 'number',
     },
     {
-      "name": "autoGrowMin",
-      "control": "number"
+      name: 'autoGrowMin',
+      control: 'number',
     },
     {
-      "name": "hardTabs",
-      "control": "toggle"
+      name: 'hardTabs',
+      control: 'toggle',
     },
     {
-      "name": "appearance",
-      "control": "toggle"
+      name: 'appearance',
+      control: 'toggle',
     },
     {
-      "name": "bordered",
-      "control": "toggle"
+      name: 'bordered',
+      control: 'toggle',
     },
     {
-      "name": "disabled",
-      "control": "toggle"
+      name: 'disabled',
+      control: 'toggle',
     },
     {
-      "name": "readonly",
-      "control": "toggle"
+      name: 'readonly',
+      control: 'toggle',
     },
     {
-      "name": "tabOrder",
-      "control": "number"
+      name: 'tabOrder',
+      control: 'number',
     },
     {
-      "name": "accessibilityId",
-      "control": "text"
+      name: 'accessibilityId',
+      control: 'text',
     },
     {
-      "name": "size",
-      "control": "enum",
-      "options": [
-        "xsmall",
-        "small",
-        "medium",
-        "large"
-      ]
+      name: 'size',
+      control: 'enum',
+      options: ['xsmall', 'small', 'medium', 'large'],
     },
     {
-      "name": "customSize",
-      "control": "number"
+      name: 'customSize',
+      control: 'number',
     },
     {
-      "name": "tabSize",
-      "control": "number"
+      name: 'tabSize',
+      control: 'number',
     },
     {
-      "name": "contextMenuEnabled",
-      "control": "toggle"
+      name: 'contextMenuEnabled',
+      control: 'toggle',
     },
     {
-      "name": "foldBackground",
-      "control": "color"
+      name: 'foldBackground',
+      control: 'color',
     },
     {
-      "name": "placeholder",
-      "control": "text"
+      name: 'placeholder',
+      control: 'text',
     },
     {
-      "name": "cleanOnEscape",
-      "control": "toggle"
+      name: 'cleanOnEscape',
+      control: 'toggle',
     },
     {
-      "name": "submitOnEnter",
-      "control": "toggle"
+      name: 'submitOnEnter',
+      control: 'toggle',
     },
     {
-      "name": "showWhitespaces",
-      "control": "toggle"
+      name: 'showWhitespaces',
+      control: 'toggle',
     },
     {
-      "name": "scrollBeyondLastLine",
-      "control": "number"
+      name: 'scrollBeyondLastLine',
+      control: 'number',
     },
     {
-      "name": "cursorSurroundingLines",
-      "control": "number"
+      name: 'cursorSurroundingLines',
+      control: 'number',
     },
     {
-      "name": "maskPattern",
-      "control": "text"
+      name: 'maskPattern',
+      control: 'text',
     },
     {
-      "name": "scrollBounce",
-      "control": "toggle"
+      name: 'scrollBounce',
+      control: 'toggle',
     },
     {
-      "name": "searchable",
-      "control": "toggle"
+      name: 'searchable',
+      control: 'toggle',
     },
     {
-      "name": "softWrap",
-      "control": "toggle"
+      name: 'softWrap',
+      control: 'toggle',
     },
     {
-      "name": "wrappingIndent",
-      "control": "enum",
-      "options": [
-        "none",
-        "same"
-      ]
+      name: 'wrappingIndent',
+      control: 'enum',
+      options: ['none', 'same'],
     },
     {
-      "name": "rows",
-      "control": "number"
-    }
+      name: 'rows',
+      control: 'number',
+    },
   ],
-  "events": [
-    "onPaste",
-    "onTokenClick",
-    "onTokenHover",
-    "onValidationFail",
-    "onSelectionHoldChange",
-    "onTokenNeeded",
-    "onAddonPress",
-    "onChange",
-    "onSubmit",
-    "onFocus",
-    "onBlur",
-    "onCursorChange"
+  events: [
+    'onPaste',
+    'onTokenClick',
+    'onTokenHover',
+    'onValidationFail',
+    'onSelectionHoldChange',
+    'onTokenNeeded',
+    'onAddonPress',
+    'onChange',
+    'onSubmit',
+    'onFocus',
+    'onBlur',
+    'onCursorChange',
   ],
-  "commands": [
-    "focus",
-    "select-all",
-    "unselect",
-    "clean",
-    "insert",
-    "replace-all",
-    "set-cursor-position",
-    "set-scroll-offset",
-    "set-selected-range",
-    "set-selected-range-with-direction",
-    "set-search-query",
-    "insert-token",
-    "set-auto-grow",
-    "hold-selection",
-    "replace"
+  commands: [
+    'focus',
+    'select-all',
+    'unselect',
+    'clean',
+    'insert',
+    'replace-all',
+    'set-cursor-position',
+    'set-scroll-offset',
+    'set-selected-range',
+    'set-selected-range-with-direction',
+    'set-search-query',
+    'insert-token',
+    'set-auto-grow',
+    'hold-selection',
+    'replace',
   ],
-  "typed": true
+  typed: true,
 });

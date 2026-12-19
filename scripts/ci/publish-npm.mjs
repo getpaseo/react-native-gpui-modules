@@ -411,7 +411,7 @@ function main(argv) {
   const sha = run('git', ['rev-parse', 'HEAD']).stdout;
 
   const problems = [
-    ...gitProblems(),
+    ...(checkOnly ? [] : gitProblems()),
     ...(skipCi ? [] : ciProblems(sha)),
     ...versionProblems(packages),
     ...metadataProblems(packages),

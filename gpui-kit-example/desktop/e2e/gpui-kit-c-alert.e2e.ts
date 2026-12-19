@@ -2,62 +2,49 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "Alert",
-  "id": "alert",
-  "props": [
+  name: 'Alert',
+  id: 'alert',
+  props: [
     {
-      "name": "markdown",
-      "control": "toggle"
+      name: 'markdown',
+      control: 'toggle',
     },
     {
-      "name": "message",
-      "control": "text"
+      name: 'message',
+      control: 'text',
     },
     {
-      "name": "variant",
-      "control": "enum",
-      "options": [
-        "default",
-        "info",
-        "success",
-        "warning",
-        "error"
-      ]
+      name: 'variant',
+      control: 'enum',
+      options: ['default', 'info', 'success', 'warning', 'error'],
     },
     {
-      "name": "icon",
-      "control": "icon"
+      name: 'icon',
+      control: 'icon',
     },
     {
-      "name": "title",
-      "control": "text"
+      name: 'title',
+      control: 'text',
     },
     {
-      "name": "banner",
-      "control": "toggle"
+      name: 'banner',
+      control: 'toggle',
     },
     {
-      "name": "visible",
-      "control": "toggle"
+      name: 'visible',
+      control: 'toggle',
     },
     {
-      "name": "size",
-      "control": "enum",
-      "options": [
-        "xsmall",
-        "small",
-        "medium",
-        "large"
-      ]
+      name: 'size',
+      control: 'enum',
+      options: ['xsmall', 'small', 'medium', 'large'],
     },
     {
-      "name": "customSize",
-      "control": "number"
-    }
+      name: 'customSize',
+      control: 'number',
+    },
   ],
-  "events": [
-    "onClose"
-  ],
-  "commands": [],
-  "typed": false
+  events: ['onClose'],
+  commands: [],
+  typed: false,
 });

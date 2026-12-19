@@ -2,127 +2,122 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "NumberInput",
-  "id": "number-input",
-  "props": [
+  name: 'NumberInput',
+  id: 'number-input',
+  props: [
     {
-      "name": "placeholder",
-      "control": "text"
+      name: 'placeholder',
+      control: 'text',
     },
     {
-      "name": "appearance",
-      "control": "toggle"
+      name: 'appearance',
+      control: 'toggle',
     },
     {
-      "name": "accessibilityLabel",
-      "control": "text"
+      name: 'accessibilityLabel',
+      control: 'text',
     },
     {
-      "name": "disabled",
-      "control": "toggle"
+      name: 'disabled',
+      control: 'toggle',
     },
     {
-      "name": "focusRing",
-      "control": "toggle"
+      name: 'focusRing',
+      control: 'toggle',
     },
     {
-      "name": "size",
-      "control": "enum",
-      "options": [
-        "xsmall",
-        "small",
-        "medium",
-        "large"
-      ]
+      name: 'size',
+      control: 'enum',
+      options: ['xsmall', 'small', 'medium', 'large'],
     },
     {
-      "name": "customSize",
-      "control": "number"
+      name: 'customSize',
+      control: 'number',
     },
     {
-      "name": "contextMenuEnabled",
-      "control": "toggle"
+      name: 'contextMenuEnabled',
+      control: 'toggle',
     },
     {
-      "name": "foldBackground",
-      "control": "color"
+      name: 'foldBackground',
+      control: 'color',
     },
     {
-      "name": "readonly",
-      "control": "toggle"
+      name: 'readonly',
+      control: 'toggle',
     },
     {
-      "name": "cleanOnEscape",
-      "control": "toggle"
+      name: 'cleanOnEscape',
+      control: 'toggle',
     },
     {
-      "name": "submitOnEnter",
-      "control": "toggle"
+      name: 'submitOnEnter',
+      control: 'toggle',
     },
     {
-      "name": "showWhitespaces",
-      "control": "toggle"
+      name: 'showWhitespaces',
+      control: 'toggle',
     },
     {
-      "name": "scrollBeyondLastLine",
-      "control": "number"
+      name: 'scrollBeyondLastLine',
+      control: 'number',
     },
     {
-      "name": "cursorSurroundingLines",
-      "control": "number"
+      name: 'cursorSurroundingLines',
+      control: 'number',
     },
     {
-      "name": "maskPattern",
-      "control": "text"
+      name: 'maskPattern',
+      control: 'text',
     },
     {
-      "name": "masked",
-      "control": "toggle"
+      name: 'masked',
+      control: 'toggle',
     },
     {
-      "name": "pattern",
-      "control": "text"
+      name: 'pattern',
+      control: 'text',
     },
     {
-      "name": "step",
-      "control": "number"
+      name: 'step',
+      control: 'number',
     },
     {
-      "name": "min",
-      "control": "number"
+      name: 'min',
+      control: 'number',
     },
     {
-      "name": "max",
-      "control": "number"
+      name: 'max',
+      control: 'number',
     },
     {
-      "name": "loading",
-      "control": "toggle"
-    }
+      name: 'loading',
+      control: 'toggle',
+    },
   ],
-  "events": [
-    "onValidationFail",
-    "onSelectionHoldChange",
-    "onChange",
-    "onSubmit",
-    "onFocus",
-    "onBlur",
-    "onStep"
+  events: [
+    'onValidationFail',
+    'onSelectionHoldChange',
+    'onChange',
+    'onSubmit',
+    'onFocus',
+    'onBlur',
+    'onStep',
   ],
-  "commands": [
-    "focus",
-    "select-all",
-    "unselect",
-    "clean",
-    "insert",
-    "replace-all",
-    "set-cursor-position",
-    "set-scroll-offset",
-    "set-selected-range",
-    "set-selected-range-with-direction",
-    "set-search-query",
-    "insert-token",
-    "hold-selection"
+  commands: [
+    'focus',
+    'select-all',
+    'unselect',
+    'clean',
+    'insert',
+    'replace-all',
+    'set-cursor-position',
+    'set-scroll-offset',
+    'set-selected-range',
+    'set-selected-range-with-direction',
+    'set-search-query',
+    'insert-token',
+    'hold-selection',
   ],
-  "typed": true
+  typed: true,
 });
