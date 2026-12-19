@@ -1,0 +1,8 @@
+@react-native-gpui/audio-capture
+Copyright (c) 2026 Streetwriters, licensed under the MIT License (LICENSE).
+
+The sample-rate conversion in desktop/src/pipeline.rs (linear interpolation
+behind a two-pole low-pass filter, carried across chunks) is adapted from the
+microphone input of GPUI Kit, https://github.com/longbridge/gpui-component,
+Copyright 2024 - 2026 Longbridge, licensed under the Apache License, Version
+2.0. The license text is in LICENSE-APACHE.

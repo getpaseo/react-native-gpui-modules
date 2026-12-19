@@ -10,6 +10,8 @@ import { name as appName } from './app.json';
 AppRegistry.registerComponent(appName, () => App);
 
 const fixtures = {
+  GPUIAudioCaptureFixture: () =>
+    require('./src/fixtures/AudioCaptureFixture').AudioCaptureFixture,
   GPUINotificationsFixture: () =>
     require('./src/fixtures/NotificationsFixture').NotificationsFixture,
   GPUISpellcheckFixture: () =>
