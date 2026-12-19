@@ -45,7 +45,7 @@ jobs:
             build-essential cmake ninja-build nasm pkg-config \
             libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev \
             libfontconfig-dev libfreetype-dev libwayland-dev \
-            libdbus-1-dev libudev-dev
+            libdbus-1-dev libudev-dev libasound2-dev
       # MSVC cannot open a path of 260 characters or more, and the deepest
       # patched reanimated headers under the checkout's own target dir reach it.
       - name: Use a short target directory
