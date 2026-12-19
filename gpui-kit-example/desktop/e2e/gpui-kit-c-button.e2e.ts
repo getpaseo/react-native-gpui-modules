@@ -2,194 +2,174 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "Button",
-  "id": "button",
-  "props": [
+  name: 'Button',
+  id: 'button',
+  props: [
     {
-      "name": "focusable",
-      "control": "toggle"
+      name: 'focusable',
+      control: 'toggle',
     },
     {
-      "name": "loadingIconSvg",
-      "control": "text"
+      name: 'loadingIconSvg',
+      control: 'text',
     },
     {
-      "name": "iconProgressColor",
-      "control": "color"
+      name: 'iconProgressColor',
+      control: 'color',
     },
     {
-      "name": "iconProgress",
-      "control": "number"
+      name: 'iconProgress',
+      control: 'number',
     },
     {
-      "name": "iconCustomSize",
-      "control": "number"
+      name: 'iconCustomSize',
+      control: 'number',
     },
     {
-      "name": "iconColor",
-      "control": "color"
+      name: 'iconColor',
+      control: 'color',
     },
     {
-      "name": "iconSvg",
-      "control": "text"
+      name: 'iconSvg',
+      control: 'text',
     },
     {
-      "name": "customShadow",
-      "control": "toggle"
+      name: 'customShadow',
+      control: 'toggle',
     },
     {
-      "name": "customActive",
-      "control": "color"
+      name: 'customActive',
+      control: 'color',
     },
     {
-      "name": "customHover",
-      "control": "color"
+      name: 'customHover',
+      control: 'color',
     },
     {
-      "name": "customForeground",
-      "control": "color"
+      name: 'customForeground',
+      control: 'color',
     },
     {
-      "name": "tooltipActionContext",
-      "control": "text"
+      name: 'tooltipActionContext',
+      control: 'text',
     },
     {
-      "name": "outline",
-      "control": "toggle"
+      name: 'outline',
+      control: 'toggle',
     },
     {
-      "name": "rounded",
-      "control": "enum",
-      "options": [
-        "none",
-        "small",
-        "medium",
-        "large"
-      ]
+      name: 'rounded',
+      control: 'enum',
+      options: ['none', 'small', 'medium', 'large'],
     },
     {
-      "name": "label",
-      "control": "text"
+      name: 'label',
+      control: 'text',
     },
     {
-      "name": "accessibilityId",
-      "control": "text"
+      name: 'accessibilityId',
+      control: 'text',
     },
     {
-      "name": "accessibilityLabel",
-      "control": "text"
+      name: 'accessibilityLabel',
+      control: 'text',
     },
     {
-      "name": "icon",
-      "control": "icon"
+      name: 'icon',
+      control: 'icon',
     },
     {
-      "name": "tooltip",
-      "control": "text"
+      name: 'tooltip',
+      control: 'text',
     },
     {
-      "name": "tooltipPlacement",
-      "control": "enum",
-      "options": [
-        "top",
-        "bottom",
-        "left",
-        "right"
-      ]
+      name: 'tooltipPlacement',
+      control: 'enum',
+      options: ['top', 'bottom', 'left', 'right'],
     },
     {
-      "name": "tooltipShowDelay",
-      "control": "number"
+      name: 'tooltipShowDelay',
+      control: 'number',
     },
     {
-      "name": "tooltipAction",
-      "control": "text"
+      name: 'tooltipAction',
+      control: 'text',
     },
     {
-      "name": "loading",
-      "control": "toggle"
+      name: 'loading',
+      control: 'toggle',
     },
     {
-      "name": "compact",
-      "control": "toggle"
+      name: 'compact',
+      control: 'toggle',
     },
     {
-      "name": "loadingIcon",
-      "control": "icon"
+      name: 'loadingIcon',
+      control: 'icon',
     },
     {
-      "name": "tabOrder",
-      "control": "number"
+      name: 'tabOrder',
+      control: 'number',
     },
     {
-      "name": "tabStop",
-      "control": "toggle"
+      name: 'tabStop',
+      control: 'toggle',
     },
     {
-      "name": "dropdownCaret",
-      "control": "toggle"
+      name: 'dropdownCaret',
+      control: 'toggle',
     },
     {
-      "name": "toggled",
-      "control": "toggle"
+      name: 'toggled',
+      control: 'toggle',
     },
     {
-      "name": "disabled",
-      "control": "toggle"
+      name: 'disabled',
+      control: 'toggle',
     },
     {
-      "name": "focusRing",
-      "control": "toggle"
+      name: 'focusRing',
+      control: 'toggle',
     },
     {
-      "name": "selected",
-      "control": "toggle"
+      name: 'selected',
+      control: 'toggle',
     },
     {
-      "name": "secondarySelected",
-      "control": "toggle"
+      name: 'secondarySelected',
+      control: 'toggle',
     },
     {
-      "name": "open",
-      "control": "toggle"
+      name: 'open',
+      control: 'toggle',
     },
     {
-      "name": "size",
-      "control": "enum",
-      "options": [
-        "xsmall",
-        "small",
-        "medium",
-        "large"
-      ]
+      name: 'size',
+      control: 'enum',
+      options: ['xsmall', 'small', 'medium', 'large'],
     },
     {
-      "name": "variant",
-      "control": "enum",
-      "options": [
-        "default",
-        "primary",
-        "secondary",
-        "danger",
-        "info",
-        "success",
-        "warning",
-        "ghost",
-        "link",
-        "text"
-      ]
+      name: 'variant',
+      control: 'enum',
+      options: [
+        'default',
+        'primary',
+        'secondary',
+        'danger',
+        'info',
+        'success',
+        'warning',
+        'ghost',
+        'link',
+        'text',
+      ],
     },
     {
-      "name": "customSize",
-      "control": "number"
-    }
+      name: 'customSize',
+      control: 'number',
+    },
   ],
-  "events": [
-    "onPress",
-    "onHoverChange"
-  ],
-  "commands": [
-    "focus"
-  ],
-  "typed": false
+  events: ['onPress', 'onHoverChange'],
+  commands: ['focus'],
+  typed: false,
 });

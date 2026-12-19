@@ -46,7 +46,10 @@ function nextModulo(market: Market, modulo: number) {
   hi = (hi ^ ((hi << 17) | (lo >>> 15))) >>> 0;
   lo = (lo ^ (lo << 17)) >>> 0;
   market.seed = [hi, lo];
-  return (((hi % modulo) * (4294967296 % modulo)) % modulo + (lo % modulo)) % modulo;
+  return (
+    ((((hi % modulo) * (4294967296 % modulo)) % modulo) + (lo % modulo)) %
+    modulo
+  );
 }
 
 function tickMarket(market: Market): Market {
@@ -98,8 +101,16 @@ const moved = (quote: Quote) =>
 
 const FEEDS = [
   { caption: 'Off', detail: 'nothing is driving the board', ms: 0 },
-  { caption: 'Quotes · 50 ms', detail: 'every price moves every 50 ms', ms: 50 },
-  { caption: 'Quotes · 16 ms', detail: 'every price moves every 16 ms', ms: 16 },
+  {
+    caption: 'Quotes · 50 ms',
+    detail: 'every price moves every 50 ms',
+    ms: 50,
+  },
+  {
+    caption: 'Quotes · 16 ms',
+    detail: 'every price moves every 16 ms',
+    ms: 16,
+  },
   {
     caption: 'Repaint only · 16 ms',
     detail: 'the view is redrawn every 16 ms',
@@ -366,7 +377,9 @@ function Board({
           gap: 8,
         }}
       >
-        <Text style={body(theme.mutedForeground)}>{script ? line : watched === 0 ? 'Nothing on the watchlist' : ''}</Text>
+        <Text style={body(theme.mutedForeground)}>
+          {script ? line : watched === 0 ? 'Nothing on the watchlist' : ''}
+        </Text>
         <View style={{ flexDirection: 'row', gap: script ? 4 : 4 }}>
           {script ? (
             <ScriptAction
@@ -437,7 +450,16 @@ function Reading({
   return (
     <View style={{ gap: 4 }}>
       <Text style={small}>{caption}</Text>
-      <T style={{ fontWeight: '600', lineHeight: 24, position: 'relative', top: 0.5 }}>{value}</T>
+      <T
+        style={{
+          fontWeight: '600',
+          lineHeight: 24,
+          position: 'relative',
+          top: 0.5,
+        }}
+      >
+        {value}
+      </T>
       <Text style={small}>{detail}</Text>
     </View>
   );
@@ -449,7 +471,11 @@ const TRAVEL = 180;
 function MotionBoard() {
   const [spring, setSpring] = useState(false);
   const [active, setActive] = useState(false);
-  const [pose, setPose] = useState({ left: REST_LEFT, width: 132, opacity: 0.72 });
+  const [pose, setPose] = useState({
+    left: REST_LEFT,
+    width: 132,
+    opacity: 0.72,
+  });
   const poseRef = useRef(pose);
   poseRef.current = pose;
   const first = useRef(true);
@@ -469,8 +495,14 @@ function MotionBoard() {
     let frame = 0;
     const ease = (t: number, key: keyof typeof to) => {
       if (spring)
-        return 1 - Math.exp(-6 * t) * Math.cos(10 * t) * (key === 'opacity' ? 0 : 1) - (key === 'opacity' ? Math.exp(-6 * t) : 0);
-      return key === 'left' ? (1 - Math.cos(Math.PI * t)) / 2 : 1 - (1 - t) * (1 - t);
+        return (
+          1 -
+          Math.exp(-6 * t) * Math.cos(10 * t) * (key === 'opacity' ? 0 : 1) -
+          (key === 'opacity' ? Math.exp(-6 * t) : 0)
+        );
+      return key === 'left'
+        ? (1 - Math.cos(Math.PI * t)) / 2
+        : 1 - (1 - t) * (1 - t);
     };
     const step = () => {
       const elapsed = Date.now() - start;
@@ -479,7 +511,8 @@ function MotionBoard() {
       (Object.keys(to) as (keyof typeof to)[]).forEach(key => {
         const t = Math.min(1, elapsed / (spring ? 600 : durations[key]));
         if (t < 1) done = false;
-        next[key] = from[key] + (to[key] - from[key]) * (t < 1 ? ease(t, key) : 1);
+        next[key] =
+          from[key] + (to[key] - from[key]) * (t < 1 ? ease(t, key) : 1);
       });
       setPose(next);
       if (!done) frame = requestAnimationFrame(step);
@@ -503,7 +536,10 @@ function MotionBoard() {
     >
       <Text
         style={{
-          fontSize: 12, lineHeight: 19.42, position: 'relative', top: 0.5,
+          fontSize: 12,
+          lineHeight: 19.42,
+          position: 'relative',
+          top: 0.5,
           fontWeight: '500',
           color: on ? theme.foreground : theme.mutedForeground,
         }}
@@ -512,14 +548,37 @@ function MotionBoard() {
       </Text>
     </Pressable>
   );
-  const mark = { fontSize: 9, lineHeight: 14.56, color: theme.mutedForeground, position: 'absolute' as const, top: 18.5 };
+  const mark = {
+    fontSize: 9,
+    lineHeight: 14.56,
+    color: theme.mutedForeground,
+    position: 'absolute' as const,
+    top: 18.5,
+  };
   return (
     <View style={{ gap: 12 }}>
       <View style={{ gap: 4 }}>
-        <Text style={{ fontSize: 14, lineHeight: 22.65, position: 'relative', top: 0.5, fontWeight: '600', color: theme.foreground }}>
+        <Text
+          style={{
+            fontSize: 14,
+            lineHeight: 22.65,
+            position: 'relative',
+            top: 0.5,
+            fontWeight: '600',
+            color: theme.foreground,
+          }}
+        >
           Native motion
         </Text>
-        <Text style={{ fontSize: 12, lineHeight: 19.42, position: 'relative', top: 0.5, color: theme.mutedForeground }}>
+        <Text
+          style={{
+            fontSize: 12,
+            lineHeight: 19.42,
+            position: 'relative',
+            top: 0.5,
+            color: theme.mutedForeground,
+          }}
+        >
           {spring
             ? 'Spring samples pixel left, width, and opacity targets on native frames.'
             : 'Transition samples pixel left, width, and opacity targets on native frames.'}
@@ -552,7 +611,16 @@ function MotionBoard() {
             backgroundColor: theme.background,
           }}
         >
-          <Text style={{ fontSize: 12, lineHeight: 19.42, position: 'relative', top: 0.5, fontWeight: '500', color: theme.foreground }}>
+          <Text
+            style={{
+              fontSize: 12,
+              lineHeight: 19.42,
+              position: 'relative',
+              top: 0.5,
+              fontWeight: '500',
+              color: theme.foreground,
+            }}
+          >
             {active ? 'Send back' : 'Run motion'}
           </Text>
         </Pressable>
@@ -607,11 +675,13 @@ function MotionBoard() {
             top: 144.5,
             left: REST_LEFT,
             right: REST_LEFT,
-            fontSize: 10, lineHeight: 16.18,
+            fontSize: 10,
+            lineHeight: 16.18,
             color: theme.mutedForeground,
           }}
         >
-          Native frames interpolate the card; JavaScript only changes its target.
+          Native frames interpolate the card; JavaScript only changes its
+          target.
         </Text>
         <View
           style={{
@@ -629,18 +699,62 @@ function MotionBoard() {
           }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text style={{ fontSize: 12, lineHeight: 19.42, position: 'relative', top: 0.5, fontWeight: '600', color: `rgba(10,10,10,${pose.opacity})` }}>
+            <Text
+              style={{
+                fontSize: 12,
+                lineHeight: 19.42,
+                position: 'relative',
+                top: 0.5,
+                fontWeight: '600',
+                color: `rgba(10,10,10,${pose.opacity})`,
+              }}
+            >
               AAPL
             </Text>
             <View style={{ flex: 1 }} />
-            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: `rgba(245,245,245,${pose.opacity})` }} />
-            <Text style={{ fontSize: 10, lineHeight: 16.18, position: 'relative', top: 0.5, color: `rgba(245,245,245,${pose.opacity})` }}>Live</Text>
+            <View
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: 3,
+                backgroundColor: `rgba(245,245,245,${pose.opacity})`,
+              }}
+            />
+            <Text
+              style={{
+                fontSize: 10,
+                lineHeight: 16.18,
+                position: 'relative',
+                top: 0.5,
+                color: `rgba(245,245,245,${pose.opacity})`,
+              }}
+            >
+              Live
+            </Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={{ fontSize: 16, lineHeight: 25.89, position: 'relative', top: 0.5, fontWeight: '600', color: `rgba(10,10,10,${pose.opacity})` }}>
+            <Text
+              style={{
+                fontSize: 16,
+                lineHeight: 25.89,
+                position: 'relative',
+                top: 0.5,
+                fontWeight: '600',
+                color: `rgba(10,10,10,${pose.opacity})`,
+              }}
+            >
               $228.26
             </Text>
-            <Text style={{ fontSize: 11, lineHeight: 17.8, position: 'relative', top: 0.5, fontWeight: '500', color: `rgba(245,245,245,${pose.opacity})` }}>
+            <Text
+              style={{
+                fontSize: 11,
+                lineHeight: 17.8,
+                position: 'relative',
+                top: 0.5,
+                fontWeight: '500',
+                color: `rgba(245,245,245,${pose.opacity})`,
+              }}
+            >
               +1.84%
             </Text>
           </View>
@@ -654,11 +768,28 @@ function Boundary({ call, detail }: { call: string; detail: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
       <View style={{ width: 192 }}>
-        <Text style={{ fontSize: 12, lineHeight: 18, position: 'relative', top: 0.5, fontWeight: '500', color: theme.foreground }}>
+        <Text
+          style={{
+            fontSize: 12,
+            lineHeight: 18,
+            position: 'relative',
+            top: 0.5,
+            fontWeight: '500',
+            color: theme.foreground,
+          }}
+        >
           {call}
         </Text>
       </View>
-      <Text style={{ fontSize: 12, lineHeight: 18, position: 'relative', top: 0.5, color: theme.mutedForeground }}>
+      <Text
+        style={{
+          fontSize: 12,
+          lineHeight: 18,
+          position: 'relative',
+          top: 0.5,
+          color: theme.mutedForeground,
+        }}
+      >
         {detail}
       </Text>
     </View>
@@ -711,10 +842,7 @@ export function ShellStory() {
 
   const rustShown = rustFrozen ?? market;
   const scriptShown = scriptPaused && scriptView ? scriptView : market;
-  const pause = (
-    paused: boolean,
-    onPress: () => void,
-  ) => (
+  const pause = (paused: boolean, onPress: () => void) => (
     <Button
       size="xsmall"
       outline
@@ -722,11 +850,19 @@ export function ShellStory() {
       onPress={onPress}
     />
   );
-  const small = { fontSize: 11, lineHeight: 15.4, color: theme.mutedForeground, position: 'relative' as const, top: 0.5 };
+  const small = {
+    fontSize: 11,
+    lineHeight: 15.4,
+    color: theme.mutedForeground,
+    position: 'relative' as const,
+    top: 0.5,
+  };
   return (
     <StoryFrame testID="story-shell">
       <View style={{ gap: 12 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 16 }}>
+        <View
+          style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 16 }}
+        >
           <View style={{ flex: 1 }}>
             <Section
               title="Rust"
@@ -824,30 +960,40 @@ export function ShellStory() {
                     : 'The script half is paused: nobody is telling it its description went stale, so it keeps drawing the one it already published — and the script render count is zero while the board next to it moves.'}
               </Text>
             ) : null}
-            <Text style={small}>Slowest single script render this run: 0.00 ms</Text>
+            <Text style={small}>
+              Slowest single script render this run: 0.00 ms
+            </Text>
             <Text style={small}>
               No rebuild has had a previous description to compare with yet.
             </Text>
-            <Text style={{ fontSize: 12, lineHeight: 21, color: theme.mutedForeground, position: 'relative', top: 0.5 }}>
+            <Text
+              style={{
+                fontSize: 12,
+                lineHeight: 21,
+                color: theme.mutedForeground,
+                position: 'relative',
+                top: 0.5,
+              }}
+            >
               {FEED_NOTE[feed]}
             </Text>
           </View>
         </Section>
         <View style={{ marginTop: -1 }}>
-        <Section
-          title="Native motion · gpui-shell"
-          description="A separate ScriptView with pixel targets. Clicking a control retargets transition or spring tracks; GPUI owns every in-between frame."
-          column
-          subTitle={<Button size="xsmall" outline label="Reload motion" />}
-        >
-          <View style={{ width: '100%' }}>
-            <MotionBoard />
-          </View>
-        </Section>
+          <Section
+            title="Native motion · gpui-shell"
+            description="A separate ScriptView with pixel targets. Clicking a control retargets transition or spring tracks; GPUI owns every in-between frame."
+            column
+            subTitle={<Button size="xsmall" outline label="Reload motion" />}
+          >
+            <View style={{ width: '100%' }}>
+              <MotionBoard />
+            </View>
+          </Section>
         </View>
         <Section
           title="Where the boundary is"
-          description='The script holds no host object. Market data crosses the one native module this story registered; appearance comes from gpui-shell&apos;s call-scoped context.'
+          description="The script holds no host object. Market data crosses the one native module this story registered; appearance comes from gpui-shell's call-scoped context."
           column
         >
           <View style={{ width: '100%', gap: 4 }}>

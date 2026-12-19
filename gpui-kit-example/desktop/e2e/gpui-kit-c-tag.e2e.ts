@@ -2,69 +2,57 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "Tag",
-  "id": "tag",
-  "props": [
+  name: 'Tag',
+  id: 'tag',
+  props: [
     {
-      "name": "customBorder",
-      "control": "color"
+      name: 'customBorder',
+      control: 'color',
     },
     {
-      "name": "customForeground",
-      "control": "color"
+      name: 'customForeground',
+      control: 'color',
     },
     {
-      "name": "customColor",
-      "control": "color"
+      name: 'customColor',
+      control: 'color',
     },
     {
-      "name": "colorName",
-      "control": "text"
+      name: 'colorName',
+      control: 'text',
     },
     {
-      "name": "label",
-      "control": "text"
+      name: 'label',
+      control: 'text',
     },
     {
-      "name": "variant",
-      "control": "enum",
-      "options": [
-        "primary",
-        "secondary",
-        "danger",
-        "success",
-        "warning",
-        "info"
-      ]
+      name: 'variant',
+      control: 'enum',
+      options: ['primary', 'secondary', 'danger', 'success', 'warning', 'info'],
     },
     {
-      "name": "outline",
-      "control": "toggle"
+      name: 'outline',
+      control: 'toggle',
     },
     {
-      "name": "radius",
-      "control": "number"
+      name: 'radius',
+      control: 'number',
     },
     {
-      "name": "roundedFull",
-      "control": "toggle"
+      name: 'roundedFull',
+      control: 'toggle',
     },
     {
-      "name": "size",
-      "control": "enum",
-      "options": [
-        "xsmall",
-        "small",
-        "medium",
-        "large"
-      ]
+      name: 'size',
+      control: 'enum',
+      options: ['xsmall', 'small', 'medium', 'large'],
     },
     {
-      "name": "customSize",
-      "control": "number"
-    }
+      name: 'customSize',
+      control: 'number',
+    },
   ],
-  "events": [],
-  "commands": [],
-  "typed": false
+  events: [],
+  commands: [],
+  typed: false,
 });

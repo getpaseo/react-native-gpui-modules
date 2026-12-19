@@ -2,54 +2,41 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "OtpInput",
-  "id": "otp-input",
-  "props": [
+  name: 'OtpInput',
+  id: 'otp-input',
+  props: [
     {
-      "name": "length",
-      "control": "number"
+      name: 'length',
+      control: 'number',
     },
     {
-      "name": "groups",
-      "control": "number"
+      name: 'groups',
+      control: 'number',
     },
     {
-      "name": "disabled",
-      "control": "toggle"
+      name: 'disabled',
+      control: 'toggle',
     },
     {
-      "name": "focusRing",
-      "control": "toggle"
+      name: 'focusRing',
+      control: 'toggle',
     },
     {
-      "name": "size",
-      "control": "enum",
-      "options": [
-        "xsmall",
-        "small",
-        "medium",
-        "large"
-      ]
+      name: 'size',
+      control: 'enum',
+      options: ['xsmall', 'small', 'medium', 'large'],
     },
     {
-      "name": "customSize",
-      "control": "number"
+      name: 'customSize',
+      control: 'number',
     },
     {
-      "name": "masked",
-      "control": "toggle"
-    }
+      name: 'masked',
+      control: 'toggle',
+    },
   ],
-  "events": [
-    "onChange",
-    "onComplete",
-    "onFocus",
-    "onBlur"
-  ],
-  "commands": [],
-  "typed": true,
-  "keys": [
-    "1",
-    "2"
-  ]
+  events: ['onChange', 'onComplete', 'onFocus', 'onBlur'],
+  commands: [],
+  typed: true,
+  keys: ['1', '2'],
 });

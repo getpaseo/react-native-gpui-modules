@@ -2,31 +2,31 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "Label",
-  "id": "label",
-  "props": [
+  name: 'Label',
+  id: 'label',
+  props: [
     {
-      "name": "highlightsPrefix",
-      "control": "toggle"
+      name: 'highlightsPrefix',
+      control: 'toggle',
     },
     {
-      "name": "text",
-      "control": "text"
+      name: 'text',
+      control: 'text',
     },
     {
-      "name": "secondary",
-      "control": "text"
+      name: 'secondary',
+      control: 'text',
     },
     {
-      "name": "masked",
-      "control": "toggle"
+      name: 'masked',
+      control: 'toggle',
     },
     {
-      "name": "highlights",
-      "control": "text"
-    }
+      name: 'highlights',
+      control: 'text',
+    },
   ],
-  "events": [],
-  "commands": [],
-  "typed": false
+  events: [],
+  commands: [],
+  typed: false,
 });

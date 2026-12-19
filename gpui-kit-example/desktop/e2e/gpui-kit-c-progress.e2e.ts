@@ -2,41 +2,36 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "Progress",
-  "id": "progress",
-  "props": [
+  name: 'Progress',
+  id: 'progress',
+  props: [
     {
-      "name": "loading",
-      "control": "toggle"
+      name: 'loading',
+      control: 'toggle',
     },
     {
-      "name": "color",
-      "control": "color"
+      name: 'color',
+      control: 'color',
     },
     {
-      "name": "value",
-      "control": "number"
+      name: 'value',
+      control: 'number',
     },
     {
-      "name": "accessibilityLabel",
-      "control": "text"
+      name: 'accessibilityLabel',
+      control: 'text',
     },
     {
-      "name": "size",
-      "control": "enum",
-      "options": [
-        "xsmall",
-        "small",
-        "medium",
-        "large"
-      ]
+      name: 'size',
+      control: 'enum',
+      options: ['xsmall', 'small', 'medium', 'large'],
     },
     {
-      "name": "customSize",
-      "control": "number"
-    }
+      name: 'customSize',
+      control: 'number',
+    },
   ],
-  "events": [],
-  "commands": [],
-  "typed": false
+  events: [],
+  commands: [],
+  typed: false,
 });

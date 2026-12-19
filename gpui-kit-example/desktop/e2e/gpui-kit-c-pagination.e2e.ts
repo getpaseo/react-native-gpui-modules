@@ -2,47 +2,40 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "Pagination",
-  "id": "pagination",
-  "props": [
+  name: 'Pagination',
+  id: 'pagination',
+  props: [
     {
-      "name": "currentPage",
-      "control": "number"
+      name: 'currentPage',
+      control: 'number',
     },
     {
-      "name": "totalPages",
-      "control": "number"
+      name: 'totalPages',
+      control: 'number',
     },
     {
-      "name": "compact",
-      "control": "toggle"
+      name: 'compact',
+      control: 'toggle',
     },
     {
-      "name": "visiblePages",
-      "control": "number"
+      name: 'visiblePages',
+      control: 'number',
     },
     {
-      "name": "disabled",
-      "control": "toggle"
+      name: 'disabled',
+      control: 'toggle',
     },
     {
-      "name": "size",
-      "control": "enum",
-      "options": [
-        "xsmall",
-        "small",
-        "medium",
-        "large"
-      ]
+      name: 'size',
+      control: 'enum',
+      options: ['xsmall', 'small', 'medium', 'large'],
     },
     {
-      "name": "customSize",
-      "control": "number"
-    }
+      name: 'customSize',
+      control: 'number',
+    },
   ],
-  "events": [
-    "onChange"
-  ],
-  "commands": [],
-  "typed": false
+  events: ['onChange'],
+  commands: [],
+  typed: false,
 });

@@ -2,59 +2,49 @@
 import { componentSuite } from './gpui-kit-component';
 
 componentSuite({
-  "name": "Toggle",
-  "id": "toggle",
-  "props": [
+  name: 'Toggle',
+  id: 'toggle',
+  props: [
     {
-      "name": "tooltip",
-      "control": "text"
+      name: 'tooltip',
+      control: 'text',
     },
     {
-      "name": "tooltipShowDelay",
-      "control": "number"
+      name: 'tooltipShowDelay',
+      control: 'number',
     },
     {
-      "name": "label",
-      "control": "text"
+      name: 'label',
+      control: 'text',
     },
     {
-      "name": "icon",
-      "control": "icon"
+      name: 'icon',
+      control: 'icon',
     },
     {
-      "name": "checked",
-      "control": "toggle"
+      name: 'checked',
+      control: 'toggle',
     },
     {
-      "name": "variant",
-      "control": "enum",
-      "options": [
-        "ghost",
-        "outline"
-      ]
+      name: 'variant',
+      control: 'enum',
+      options: ['ghost', 'outline'],
     },
     {
-      "name": "disabled",
-      "control": "toggle"
+      name: 'disabled',
+      control: 'toggle',
     },
     {
-      "name": "size",
-      "control": "enum",
-      "options": [
-        "xsmall",
-        "small",
-        "medium",
-        "large"
-      ]
+      name: 'size',
+      control: 'enum',
+      options: ['xsmall', 'small', 'medium', 'large'],
     },
     {
-      "name": "customSize",
-      "control": "number"
-    }
+      name: 'customSize',
+      control: 'number',
+    },
   ],
-  "events": [
-    "onChange"
-  ],
-  "commands": [],
-  "typed": false
+  events: ['onChange'],
+  commands: [],
+  typed: false,
 });
