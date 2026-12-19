@@ -19,15 +19,15 @@ The stream carries on across chunks, so the output does not depend on how the de
 
 | `code`                              | Meaning                                                                         |
 | ----------------------------------- | ------------------------------------------------------------------------------- |
-| `E_AUDIO_CAPTURE_PERMISSION_DENIED` | Microphone access is denied, or on macOS has not been requested yet.            |
+| `E_AUDIO_CAPTURE_PERMISSION_DENIED` | macOS: microphone access is denied or has not been requested yet.               |
 | `E_AUDIO_CAPTURE_NO_INPUT_DEVICE`   | There is no input device, or the audio service is not running.                  |
 | `E_AUDIO_CAPTURE_FAILED`            | The device refused to open, or its format cannot be read; the message says why. |
 
-`start()` rejects with these. A device that fails while capturing (for example one that is unplugged) ends capture and reports the same codes through `onCaptureError`; call `start()` again to resume. A change of default device, a missed buffer and a refused priority boost do not stop capture.
+`start()` rejects with these. A device that fails while capturing (for example one that is unplugged) ends capture and reports the same codes through `onCaptureError`; call `start()` again to resume.
 
 ## Permission
 
-`getPermission()` and `requestPermission()` resolve to `granted`, `denied` or `undetermined`. macOS keeps the answer per app: `requestPermission()` shows the system prompt once, and `start()` refuses to open the device until the answer is `granted`, because Core Audio would otherwise deliver silence. Windows and Linux have no per-app prompt the app can query, so both report `granted`; a refusal there surfaces when `start()` opens the device.
+`getPermission()` and `requestPermission()` resolve to `granted`, `denied` or `undetermined`. macOS keeps the answer per app: `requestPermission()` shows the system prompt once, and `start()` refuses to open the device until the answer is `granted`, because Core Audio would otherwise deliver silence. Windows and Linux have no per-app prompt the app can query, so both report `granted`; a refusal there surfaces as `E_AUDIO_CAPTURE_FAILED` when `start()` opens the device.
 
 ## Using it for dictation
 
