@@ -1,6 +1,7 @@
 rn_gpui_module::include_specs!();
 
 mod hub;
+mod ledger;
 mod platform;
 mod repeat;
 mod scheduler;
@@ -8,7 +9,7 @@ mod scheduler;
 use futures::channel::oneshot;
 use rn_gpui_module::ModuleError;
 
-use platform::{Done, Platform};
+use platform::{permission, Done, Platform};
 use scheduler::Scheduler;
 
 pub struct Notifications {
@@ -111,19 +112,15 @@ impl NativeNotificationsSpec for Notifications {
     }
 
     async fn get_permission(&self) -> Result<String, ModuleError> {
-        wait(|done| self.platform.permission(done))
-            .await
-            .map(String::from)
+        wait(permission::status).await.map(String::from)
     }
 
     async fn request_permission(&self) -> Result<String, ModuleError> {
-        wait(|done| self.platform.request_permission(done))
-            .await
-            .map(String::from)
+        wait(permission::request).await.map(String::from)
     }
 
     async fn open_settings(&self) -> Result<(), ModuleError> {
-        self.platform.open_settings();
+        permission::open_settings();
         Ok(())
     }
 
@@ -133,6 +130,6 @@ impl NativeNotificationsSpec for Notifications {
 }
 
 pub fn rn_gpui_register() {
-    platform::install();
+    react_native_gpui::register_app_init(std::sync::Arc::new(platform::install));
     rn_gpui_module::register(native_notifications_module::<Notifications>());
 }

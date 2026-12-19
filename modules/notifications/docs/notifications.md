@@ -3,7 +3,7 @@ id: desktop-notifications
 title: Notifications
 ---
 
-`@react-native-gpui/notifications` shows desktop notifications and schedules them for later, including daily, weekly and monthly repeats. Taps on a notification, and on its actions, arrive as events and bring the app to the front.
+`@react-native-gpui/notifications` shows desktop notifications and schedules them for later, including daily, weekly and monthly repeats. Taps on a notification, and on its actions, arrive as events with the data it was posted with, and bring the app to the front. It works on macOS, Linux and Windows.
 
 ```shell
 npm install @react-native-gpui/notifications
@@ -38,15 +38,15 @@ const subscription = notifications.onEvent(event => {
 
 `show(request)` posts a notification now and resolves with its id; without an `id` one is generated. A request has these fields, all optional:
 
-| Field      | Description                                                                           |
-| ---------- | ------------------------------------------------------------------------------------- |
-| `id`       | Replaces a notification with the same id.                                             |
-| `title`    | The first line.                                                                       |
-| `subtitle` | A line under the title.                                                               |
-| `body`     | The message.                                                                          |
-| `silent`   | Skips the sound.                                                                      |
-| `data`     | A map of strings handed back on events.                                               |
-| `actions`  | Buttons, each `{id, title}`; add `input: {placeholder, buttonTitle}` to ask for text. |
+| Field      | Description                                                                            |
+| ---------- | -------------------------------------------------------------------------------------- |
+| `id`       | Replaces a notification with the same id, and names it in the events about it.         |
+| `title`    | The first line.                                                                        |
+| `subtitle` | The first line of the body.                                                            |
+| `body`     | The message.                                                                           |
+| `silent`   | Skips the sound, in an unbundled macOS build only.                                     |
+| `data`     | A map of strings handed back on events, kept until the app quits.                      |
+| `actions`  | Buttons, each `{id, title}`. `input` is accepted, and the action stays a plain button. |
 
 ## Scheduling
 
@@ -54,18 +54,18 @@ const subscription = notifications.onEvent(event => {
 
 Scheduled notifications are held by the running app. They are not kept across a restart, so schedule them again at launch. Notifications are not posted while the app is not running.
 
-| Call                   | Effect                                              |
-| ---------------------- | --------------------------------------------------- |
-| `cancel(id)`           | Cancels the scheduled and removes the delivered one |
-| `cancelScheduled(id?)` | One scheduled notification, or all                  |
-| `cancelDisplayed(id?)` | One delivered notification, or all                  |
-| `cancelAll()`          | Everything                                          |
-| `getScheduled()`       | Scheduled notifications, soonest first              |
-| `getDisplayed()`       | Notifications still in the notification centre      |
+| Call                   | Effect                                               |
+| ---------------------- | ---------------------------------------------------- |
+| `cancel(id)`           | Cancels the scheduled and removes the delivered one  |
+| `cancelScheduled(id?)` | One scheduled notification, or all                   |
+| `cancelDisplayed(id?)` | One delivered notification, or all                   |
+| `cancelAll()`          | Everything                                           |
+| `getScheduled()`       | Scheduled notifications, soonest first               |
+| `getDisplayed()`       | Notifications posted and not since tapped or removed |
 
 ## Permission
 
-`getPermission()` resolves with `granted`, `denied` or `notDetermined`; `requestPermission()` asks once and resolves with the answer. `openSettings()` opens the system's notification settings.
+`getPermission()` resolves with `granted`, `denied` or `notDetermined`; `requestPermission()` asks once and resolves with the answer. `openSettings()` opens the system's notification settings. Only a bundled macOS app has a permission to report; on Linux and Windows both resolve with `granted`, and `openSettings()` does nothing.
 
 ## Events
 
@@ -75,11 +75,15 @@ Scheduled notifications are held by the running app. They are not kept across a 
 | ----------- | -------------------------------------------------------- |
 | `delivered` | A notification was posted.                               |
 | `press`     | The notification was tapped. The app comes to the front. |
-| `action`    | An action was tapped; `actionId`, and `input` for text.  |
-| `dismiss`   | The notification was dismissed.                          |
+| `action`    | An action was tapped; `actionId` names it.               |
+| `dismiss`   | Not delivered: the system does not report dismissals.    |
 
 `getInitialEvent()` resolves with the tap that launched the app, once, or `null`.
 
+The system reports a tap by the notification's `id` alone. The module keeps what it posted, so `event.notification` carries the `data` and actions of the notification, until the app quits. A tap on a notification from an earlier run arrives with its `id` only. Use ids that name what to open, such as an agent id, when a tap has to work after a restart.
+
 ## Platforms
 
-On macOS the notifications go through `UNUserNotificationCenter`, which requires the app to run as a bundle. A packaged app gets actions, taps, dismissals, permissions and the delivered list. An unbundled debug binary posts through AppleScript instead: no actions, taps, dismissals or permission state, `getPermission` reports `granted` and `getDisplayed` is empty. Other platforms are not supported yet, and `show` rejects.
+Notifications go through the system notification API of the GPUI runtime: `UNUserNotificationCenter` on macOS, D-Bus on Linux and toasts on Windows. It posts a title, a body and buttons, and reports taps. Removing a notification is best-effort: Linux cannot take one back once it is shown, so it leaves the notification shade on its own; subtitles are folded into the body, and text input actions, silent notifications and dismissals are not available through it.
+
+On macOS the center requires the app to run as a bundle, and a bundled app is asked for permission by its first notification. An unbundled debug binary posts through AppleScript instead: no actions, taps or `data` on events, `getPermission` reports `granted`, `getDisplayed` is empty, and `silent` is honoured.

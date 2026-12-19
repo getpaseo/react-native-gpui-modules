@@ -6,17 +6,31 @@ import NativeNotifications, {
 export type NotificationAction = {
   id: string;
   title: string;
-  /** Makes the action ask for text, which arrives as `input` on the event. */
+  /**
+   * Makes the action ask for text, which arrives as `input` on the event. The
+   * system notification API has no text field yet, so the action is a plain
+   * button and `input` is never set.
+   */
   input?: { placeholder: string; buttonTitle?: string };
 };
 
 export type NotificationRequest = {
-  /** Shown and scheduled notifications with the same id replace each other. */
+  /**
+   * Shown and scheduled notifications with the same id replace each other. The
+   * id is also what the system reports a tap against.
+   */
   id?: string;
   title?: string;
+  /** Shown as the first line of the body. */
   subtitle?: string;
   body?: string;
+  /** Skips the sound. Only an unbundled macOS build honours it for now. */
   silent?: boolean;
+  /**
+   * Strings handed back on the events of this notification. They are kept by
+   * the running app: a tap on a notification posted before the app restarted
+   * arrives with its id alone.
+   */
   data?: Record<string, string>;
   actions?: NotificationAction[];
 };
@@ -42,7 +56,8 @@ export type NotificationEvent = {
   /**
    * `press` is a tap on the notification, `action` a tap on one of its
    * actions, `dismiss` a swipe away and `delivered` the notification being
-   * posted. Taps bring the app to the front.
+   * posted. Taps bring the app to the front. The system notification API does
+   * not report a dismissal yet, so `dismiss` is not delivered.
    */
   type: 'press' | 'action' | 'dismiss' | 'delivered';
   notification: Notification;
@@ -174,7 +189,7 @@ export async function getScheduled(): Promise<ScheduledNotification[]> {
   }));
 }
 
-/** Notifications still in the notification centre. */
+/** Notifications this app posted that were not since tapped or removed. */
 export async function getDisplayed(): Promise<Notification[]> {
   return (await NativeNotifications.getDisplayed()).map(fromSpec);
 }

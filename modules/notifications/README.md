@@ -29,15 +29,15 @@ notifications.onEvent(event => {
 });
 ```
 
-Scheduled notifications live in the running app and are not kept across a restart. On macOS, actions, taps and permissions need the app to run as a bundle; an unbundled debug binary posts plain notifications only. Windows and Linux are not supported yet.
+Scheduled notifications live in the running app and are not kept across a restart. On macOS, actions, taps and permissions need the app to run as a bundle; an unbundled debug binary posts plain notifications only.
 
 ## Platforms
 
-macOS is tested, through `UNUserNotificationCenter` (the app has to run as a bundle for actions, taps and permissions; an unbundled debug binary posts plain notifications). Windows and Linux are not tested yet.
+macOS, Linux and Windows, through the GPUI runtime's system notification API. macOS is tested, through `UNUserNotificationCenter` (the app has to run as a bundle for actions, taps and permissions; an unbundled debug binary posts plain notifications). Linux and Windows are not tested yet.
 
 ## Limitations
 
-Scheduled notifications live in the running app and are not kept across a restart.
+Scheduled notifications live in the running app and are not kept across a restart. `data` comes back on a tap only while the app that posted the notification is still running. Text input actions, silent notifications and dismissal events are not available through the system notification API.
 
 ## Documentation
 

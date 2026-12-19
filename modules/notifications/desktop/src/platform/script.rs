@@ -5,8 +5,8 @@ use crate::NotificationSpec;
 
 /// Delivery for a process that is not an application bundle, such as a debug
 /// build: the system refuses `UNUserNotificationCenter` there, so the
-/// notification is posted through AppleScript. It has no actions, taps or
-/// permission state.
+/// notification is posted through AppleScript. It has no actions, taps,
+/// dismissals or delivered list.
 pub struct Script;
 
 const SCRIPT: &[&str] = &[
@@ -48,22 +48,4 @@ impl Platform for Script {
     fn delivered(&self, done: Done<Vec<NotificationSpec>>) {
         done(Vec::new());
     }
-
-    fn permission(&self, done: Done<&'static str>) {
-        done("granted");
-    }
-
-    fn request_permission(&self, done: Done<&'static str>) {
-        done("granted");
-    }
-
-    fn open_settings(&self) {
-        open_settings();
-    }
-}
-
-pub fn open_settings() {
-    let _ = Command::new("open")
-        .arg("x-apple.systempreferences:com.apple.Notifications-Settings.extension")
-        .spawn();
 }
