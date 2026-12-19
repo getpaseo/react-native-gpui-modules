@@ -41,6 +41,7 @@
     "react-native-quick-sqlite": "github:streetwriters/react-native-quick-sqlite#f883b668941898f506b87e4611c6f3c5cd8425cb",
     "react-native-safe-area-context": "5.10.1",
     "@react-native-gpui/image-manipulator": "*",
+    "@react-native-gpui/audio-capture": "*",
     "@react-native-gpui/notifications": "*",
     "@react-native-gpui/pdf": "*",
     "@react-native-gpui/spellcheck": "*",
