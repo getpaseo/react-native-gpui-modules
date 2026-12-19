@@ -3188,6 +3188,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui_cpu_renderer"
+version = "0.1.0"
+source = "git+https://github.com/streetwriters/gpui-fast?rev=1ad3cc3#1ad3cc360b37b97449a54e21aa3ac4fe781cfd53"
+dependencies = [
+ "anyhow",
+ "gpui",
+ "image",
+ "log",
+ "rayon",
+ "tiny-skia",
+]
+
+[[package]]
 name = "gpui_ios"
 version = "0.1.0"
 source = "git+https://github.com/streetwriters/gpui-fast?rev=1ad3cc3#1ad3cc360b37b97449a54e21aa3ac4fe781cfd53"
@@ -3312,12 +3325,15 @@ dependencies = [
  "anyhow",
  "console_error_panic_hook",
  "gpui",
+ "gpui_apple",
+ "gpui_cpu_renderer",
  "gpui_ios",
  "gpui_linux",
  "gpui_macos",
  "gpui_web",
  "gpui_wgpu",
  "gpui_windows",
+ "log",
 ]
 
 [[package]]
@@ -7008,12 +7024,14 @@ dependencies = [
  "block2 0.6.2",
  "chrono",
  "futures",
+ "gpui",
  "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
  "objc2-user-notifications",
+ "react-native-gpui",
  "rn-gpui-module",
  "rn-gpui-module-build",
+ "rn-gpui-sys",
 ]
 
 [[package]]
