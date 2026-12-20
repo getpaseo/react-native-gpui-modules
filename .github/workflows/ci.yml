@@ -46,12 +46,16 @@ jobs:
             libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev \
             libfontconfig-dev libfreetype-dev libwayland-dev \
             libdbus-1-dev libudev-dev libasound2-dev
+      - name: Install macOS build tools
+        if: runner.os == 'macOS'
+        run: brew install ninja nasm
       # MSVC cannot open a path of 260 characters or more, and the deepest
       # patched reanimated headers under the checkout's own target dir reach it.
       - name: Use a short target directory
         if: runner.os == 'Windows'
         run: echo "CARGO_TARGET_DIR=C:\t" >> "$env:GITHUB_ENV"
       - run: npm ci --ignore-scripts
+      - run: node scripts/runtime.mjs
       - run: npx react-native-gpui autolink
         working-directory: example
       - run: npx react-native-gpui autolink
@@ -66,5 +70,6 @@ jobs:
         with:
           node-version: 22
       - uses: dtolnay/rust-toolchain@1.98.1
+      - run: brew install ninja nasm
       - run: npm ci --ignore-scripts
       - run: node scripts/ci/clean-install.mjs
