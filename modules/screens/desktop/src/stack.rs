@@ -23,10 +23,33 @@ pub const CONTENT_WRAPPER: &str = "RNSScreenContentWrapper";
 pub const MODAL_SCREEN: &str = "RNSModalScreen";
 pub const FULL_WINDOW_OVERLAY: &str = "RNSFullWindowOverlay";
 
+/// Every component a hook of the observer looks for. Core folds the mount
+/// batches that touch none of them while a layout prop animates.
+const OBSERVED: &[&str] = &[
+    STACK,
+    SCREEN,
+    HEADER_CONFIG,
+    HEADER_SUBVIEW,
+    CONTENT_WRAPPER,
+    MODAL_SCREEN,
+    FULL_WINDOW_OVERLAY,
+    // The ones `on_mount` reports as unsupported.
+    "RNSSearchBar",
+    "RNSBottomTabs",
+    "RNSBottomTabsScreen",
+    "RNSScreenFooter",
+    "RNSSplitView",
+    "RNSSplitViewScreen",
+];
+
 /// Watches the batch and drives the stack.
 pub struct StackObserver;
 
 impl StoreObserver for StackObserver {
+    fn observed_components(&self) -> Option<&'static [&'static str]> {
+        Some(OBSERVED)
+    }
+
     fn before_batch(
         &self,
         batch: &BatchView,
@@ -393,4 +416,36 @@ fn descendant_count(tag: i32, tree: &TreeView) -> usize {
         stack.extend(tree.children(next));
     }
     total
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn core_folds_only_the_batches_the_observer_does_not_read() {
+        let observed = StackObserver
+            .observed_components()
+            .expect("the observer names the components it reads");
+        for name in [
+            "RNSScreenStack",
+            "RNSScreen",
+            "RNSScreenStackHeaderConfig",
+            "RNSScreenStackHeaderSubview",
+            "RNSScreenContentWrapper",
+            "RNSModalScreen",
+            "RNSFullWindowOverlay",
+            "RNSSearchBar",
+            "RNSBottomTabs",
+            "RNSBottomTabsScreen",
+            "RNSScreenFooter",
+            "RNSSplitView",
+            "RNSSplitViewScreen",
+        ] {
+            assert!(observed.contains(&name), "{name} should be observed");
+        }
+        for name in ["View", "Paragraph"] {
+            assert!(!observed.contains(&name), "{name} should not be observed");
+        }
+    }
 }
