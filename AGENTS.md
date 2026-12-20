@@ -34,7 +34,8 @@ Every module lives in `modules/<name>` and has:
 ## The gpui pin
 
 - The modules build against the same gpui-fast revision as the runtime ([react-native-gpui](https://github.com/streetwriters/react-native-gpui), `packages/core/ReactGpui/GPUI_PIN.md`). Autolink writes it into the `[patch.crates-io]` block of `example/desktop/Cargo.toml` and of each module crate that is its own workspace root.
-- When the runtime's pin changes, update the core packages the example uses, run `npx react-native-gpui autolink` in `example` and `npm run test:rust`, and commit the manifests they rewrite, in the same sitting.
+- `@react-native-gpui/core` and `@react-native-gpui/cli` come from the [getpaseo fork](https://github.com/getpaseo/react-native-gpui) commit in `scripts/runtime-pin.json`, not from npm. Run `node scripts/runtime.mjs` after `npm ci`; without it a module that uses the fork's API does not compile.
+- When the runtime's pin changes, update `scripts/runtime-pin.json`, run `node scripts/runtime.mjs`, `npx react-native-gpui autolink` in both example apps and `npm run test:rust`, and commit the manifests they rewrite, in the same sitting.
 
 ## Code
 
