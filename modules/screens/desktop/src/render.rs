@@ -247,6 +247,10 @@ impl ComponentRenderer for HeaderConfigRenderer {
         true
     }
 
+    fn draws_from_node_alone(&self) -> bool {
+        false
+    }
+
     fn content(
         &self,
         node: &ComponentNode,
@@ -732,6 +736,13 @@ mod tests {
             HeaderConfigRenderer.decorate(&node, &tree).display,
             Some(false)
         );
+    }
+
+    /// The title and back button come from facts `decorate` recorded, so core
+    /// must not assume the header's own node says when to draw it again.
+    #[test]
+    fn the_header_is_not_drawn_from_its_node_alone() {
+        assert!(!HeaderConfigRenderer.draws_from_node_alone());
     }
 
     /// A header carrying a `title` or `center` subview must not paint a second
