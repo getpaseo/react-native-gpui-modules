@@ -1,6 +1,7 @@
 use gpui::{div, prelude::*, px, AnyElement, App, Window};
 use react_native_gpui::extensions::{
-    register_component_renderer, ComponentNode, ComponentRenderer,
+    register_component_renderer, register_store_observer, ComponentNode, ComponentRenderer,
+    StoreHandle, StoreObserver,
 };
 use rn_gpui_sys::ffi::RectF;
 use std::sync::Arc;
@@ -102,7 +103,31 @@ impl ComponentRenderer for SvgRenderer {
     }
 }
 
+struct SvgObserver;
+
+impl StoreObserver for SvgObserver {
+    fn observed_components(&self) -> Option<&'static [&'static str]> {
+        Some(&["RNSVGSvgView"])
+    }
+
+    fn on_mount(&self, _node: &ComponentNode, _handle: &StoreHandle, _cx: &mut App) {}
+
+    fn on_update(
+        &self,
+        _node: &ComponentNode,
+        _previous: &ComponentNode,
+        _handle: &StoreHandle,
+        _cx: &mut App,
+    ) {
+    }
+
+    fn on_remove(&self, tag: i32, _handle: &StoreHandle, cx: &mut App) {
+        raster::on_remove(tag, cx);
+    }
+}
+
 pub fn rn_gpui_register() {
+    register_store_observer(Arc::new(SvgObserver));
     for component in COMPONENTS {
         register_component_renderer(*component, Arc::new(SvgRenderer));
     }

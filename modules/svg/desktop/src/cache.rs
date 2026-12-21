@@ -3,13 +3,13 @@
 //! One cache for every node, so identical icons share one image. It holds the
 //! images strongly: an icon that scrolls off the screen is still here when it
 //! comes back. When the total passes the limit the image used longest ago goes
-//! first. The limit is 64 MB; `RN_GPUI_SVG_CACHE_MB` sets another.
+//! first. The limit is 16 MB; `RN_GPUI_SVG_CACHE_MB` sets another.
 
 use crate::key::Key;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
-pub const DEFAULT_LIMIT_BYTES: usize = 64 * 1024 * 1024;
+pub const DEFAULT_LIMIT_BYTES: usize = 16 * 1024 * 1024;
 
 struct Entry {
     image: Arc<gpui::RenderImage>,
@@ -22,6 +22,7 @@ pub struct Cache {
     bytes: usize,
     clock: u64,
     entries: HashMap<Key, Entry>,
+    dropped: Vec<Arc<gpui::RenderImage>>,
 }
 
 fn size_of(image: &gpui::RenderImage) -> usize {
@@ -36,6 +37,7 @@ impl Cache {
             bytes: 0,
             clock: 0,
             entries: HashMap::new(),
+            dropped: Vec::new(),
         }
     }
 
@@ -50,6 +52,7 @@ impl Cache {
     pub fn insert(&mut self, key: Key, image: Arc<gpui::RenderImage>) {
         self.clock += 1;
         let bytes = size_of(&image);
+        let new_ptr = Arc::as_ptr(&image);
         if let Some(old) = self.entries.insert(
             key,
             Entry {
@@ -59,6 +62,9 @@ impl Cache {
             },
         ) {
             self.bytes -= old.bytes;
+            if Arc::as_ptr(&old.image) != new_ptr && Arc::strong_count(&old.image) == 1 {
+                self.dropped.push(old.image);
+            }
         }
         self.bytes += bytes;
         // The newest image stays even when it alone is over the limit.
@@ -73,6 +79,11 @@ impl Cache {
             };
             if let Some(removed) = self.entries.remove(&oldest) {
                 self.bytes -= removed.bytes;
+                // Only queue for sprite-atlas removal once no other owner
+                // (for example a mounted node's last-shown image) holds it.
+                if Arc::strong_count(&removed.image) == 1 {
+                    self.dropped.push(removed.image);
+                }
             }
         }
     }
@@ -83,6 +94,10 @@ impl Cache {
 
     pub fn len(&self) -> usize {
         self.entries.len()
+    }
+
+    pub fn take_dropped(&mut self) -> Vec<Arc<gpui::RenderImage>> {
+        std::mem::take(&mut self.dropped)
     }
 }
 
@@ -152,5 +167,62 @@ mod tests {
         cache.insert(key(2), image(10));
         assert_eq!(cache.len(), 1);
         assert!(cache.get(&key(2)).is_some());
+    }
+
+    #[test]
+    fn default_limit_is_16_mb_and_evicts_oldest_for_atlas_drop() {
+        assert_eq!(DEFAULT_LIMIT_BYTES, 16 * 1024 * 1024);
+        let mut cache = Cache::new(DEFAULT_LIMIT_BYTES);
+        // Five 1024x1024 RGBA images total 20 MB; the 16 MB cap keeps four.
+        let mut weaks = Vec::new();
+        for i in 1..=5 {
+            let img = image(1024);
+            if i == 1 {
+                weaks.push(Arc::downgrade(&img));
+            }
+            cache.insert(key(i), img);
+        }
+        assert!(cache.bytes() <= DEFAULT_LIMIT_BYTES);
+        assert_eq!(cache.len(), 4);
+        assert!(cache.get(&key(1)).is_none());
+        let dropped = cache.take_dropped();
+        assert_eq!(dropped.len(), 1);
+        drop(dropped);
+        assert!(weaks[0].upgrade().is_none());
+    }
+
+    #[test]
+    fn evicting_a_shared_image_skips_atlas_drop() {
+        let mut cache = Cache::new(900);
+        let shared = image(10);
+        cache.insert(key(1), shared.clone());
+        let unshared = image(10);
+        let weak_unshared = Arc::downgrade(&unshared);
+        cache.insert(key(2), unshared);
+        cache.insert(key(3), image(10));
+        assert!(cache.get(&key(1)).is_none());
+        assert!(cache.take_dropped().is_empty());
+        // Evicting the unshared entry queues it for atlas drop.
+        cache.insert(key(4), image(10));
+        assert!(cache.get(&key(2)).is_none());
+        let dropped = cache.take_dropped();
+        assert_eq!(dropped.len(), 1);
+        drop(dropped);
+        assert!(weak_unshared.upgrade().is_none());
+    }
+
+    #[test]
+    fn replacing_a_key_queues_the_old_image_for_atlas_drop() {
+        let mut cache = Cache::new(1 << 20);
+        let first = image(10);
+        let weak_first = Arc::downgrade(&first);
+        cache.insert(key(1), first);
+        let second = image(10);
+        cache.insert(key(1), second.clone());
+        assert!(Arc::ptr_eq(&cache.get(&key(1)).unwrap(), &second));
+        let dropped = cache.take_dropped();
+        assert_eq!(dropped.len(), 1);
+        drop(dropped);
+        assert!(weak_first.upgrade().is_none());
     }
 }

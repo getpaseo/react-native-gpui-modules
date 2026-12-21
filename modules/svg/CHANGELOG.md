@@ -4,6 +4,9 @@ All notable changes to `@react-native-gpui/svg` are listed here. Each version's 
 
 ## Unreleased
 
+- Release each `RNSVGSvgView` node's last-shown `RenderImage` when the node unmounts, instead of retaining deleted tags indefinitely.
+- Drop unreferenced evicted or replaced SVG `RenderImage`s from GPUI's sprite atlas via `cx.drop_image(...)`.
+- Lower the default SVG raster cache limit from 64 MB to 16 MB (`RN_GPUI_SVG_CACHE_MB` still overrides it).
 - Forward `gradient` stops, `gradientUnits`, and `gradientTransform` from Fabric gradient props and emit `<stop>` elements (with `stop-color` and `stop-opacity`), `gradientUnits`, and `gradientTransform` for `LinearGradient` and `RadialGradient`.
 - Forward `fx` and `fy` and translate `RadialGradient`'s `rx`/`ry` props into SVG `r` (and `scale(1 ratio)` for elliptical gradients).
 - Format non-color numeric attributes as numbers rather than ARGB colors so negative gradient or shape coordinates are preserved.

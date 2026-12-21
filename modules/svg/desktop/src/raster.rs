@@ -50,6 +50,46 @@ fn shown() -> &'static Mutex<HashMap<i32, Arc<gpui::RenderImage>>> {
     SHOWN.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+pub(crate) fn remember_shown(
+    shown: &Mutex<HashMap<i32, Arc<gpui::RenderImage>>>,
+    tag: i32,
+    image: Arc<gpui::RenderImage>,
+) -> Option<Arc<gpui::RenderImage>> {
+    let mut shown = lock(shown);
+    if shown
+        .get(&tag)
+        .is_some_and(|existing| Arc::ptr_eq(existing, &image))
+    {
+        return None;
+    }
+    let old = shown.insert(tag, image)?;
+    (Arc::strong_count(&old) == 1).then_some(old)
+}
+
+pub(crate) fn remove_shown(
+    shown: &Mutex<HashMap<i32, Arc<gpui::RenderImage>>>,
+    tag: i32,
+) -> Option<Arc<gpui::RenderImage>> {
+    let removed = lock(shown).remove(&tag)?;
+    (Arc::strong_count(&removed) == 1).then_some(removed)
+}
+
+pub(crate) fn on_remove(tag: i32, cx: &mut App) {
+    if let Some(image) = remove_shown(shown(), tag) {
+        cx.drop_image(image, None);
+    }
+}
+
+fn drop_images(
+    images: Vec<Arc<gpui::RenderImage>>,
+    mut current_window: Option<&mut Window>,
+    cx: &mut App,
+) {
+    for image in images {
+        cx.drop_image(image, current_window.as_deref_mut());
+    }
+}
+
 /// Drawings being rasterised, with the nodes waiting for each.
 fn pending() -> &'static Mutex<HashMap<Key, Vec<NodeHandle>>> {
     static PENDING: OnceLock<Mutex<HashMap<Key, Vec<NodeHandle>>>> = OnceLock::new();
@@ -95,11 +135,15 @@ pub fn image_for(
     cx: &mut App,
 ) -> Option<Arc<gpui::RenderImage>> {
     let key = node_key(node, frame, scale);
-    let remember = |image: &Arc<gpui::RenderImage>| {
-        lock(shown()).insert(node.tag, image.clone());
+    let (hit, dropped) = {
+        let mut cache = lock(cache::global());
+        (cache.get(&key), cache.take_dropped())
     };
-    if let Some(image) = lock(cache::global()).get(&key) {
-        remember(&image);
+    drop_images(dropped, Some(window), cx);
+    if let Some(image) = hit {
+        if let Some(old) = remember_shown(shown(), node.tag, image.clone()) {
+            cx.drop_image(old, Some(window));
+        }
         return Some(image);
     }
     let previous = lock(shown()).get(&node.tag).cloned();
@@ -113,8 +157,14 @@ pub fn image_for(
         let image = get_or_make(cache::global(), key, || {
             sampled_image(&renderer, node, frame, scale)
         });
+        let dropped = lock(cache::global()).take_dropped();
+        drop_images(dropped, Some(window), cx);
         match &image {
-            Some(image) => remember(image),
+            Some(image) => {
+                if let Some(old) = remember_shown(shown(), node.tag, image.clone()) {
+                    cx.drop_image(old, Some(window));
+                }
+            }
             None => {
                 lock(failed()).insert(key);
             }
@@ -153,14 +203,20 @@ fn request(
     window
         .spawn(cx, async move |cx| {
             let image = work.await;
-            match &image {
-                Some(image) => lock(cache::global()).insert(key, image.clone()),
+            let dropped = match &image {
+                Some(image) => {
+                    let mut cache = lock(cache::global());
+                    cache.insert(key, image.clone());
+                    cache.take_dropped()
+                }
                 None => {
                     lock(failed()).insert(key);
+                    Vec::new()
                 }
-            }
+            };
             let waiting = lock(pending()).remove(&key).unwrap_or_default();
-            let _ = cx.update(|_, cx| {
+            let _ = cx.update(|window, cx| {
+                drop_images(dropped, Some(window), cx);
                 for handle in &waiting {
                     handle.notify(cx);
                 }
@@ -351,6 +407,51 @@ mod tests {
     #[test]
     fn a_missing_sample_gives_no_image() {
         assert!(average(&[Some(vec![0; 4]), None], 1, 1).is_none());
+    }
+
+    #[test]
+    fn unmounting_a_tag_releases_its_shown_image_and_returns_unreferenced_for_atlas_drop() {
+        let shown = Mutex::new(HashMap::new());
+        let img = image();
+        let weak = Arc::downgrade(&img);
+        assert!(remember_shown(&shown, 42, img).is_none());
+        assert_eq!(lock(&shown).len(), 1);
+        let dropped = remove_shown(&shown, 42);
+        assert!(lock(&shown).is_empty());
+        assert!(dropped.is_some());
+        drop(dropped);
+        assert!(weak.upgrade().is_none());
+    }
+
+    #[test]
+    fn unmounting_a_tag_with_a_shared_image_skips_atlas_drop() {
+        let shown = Mutex::new(HashMap::new());
+        let img = image();
+        let weak = Arc::downgrade(&img);
+        assert!(remember_shown(&shown, 1, img.clone()).is_none());
+        assert!(remember_shown(&shown, 2, img).is_none());
+        assert!(remove_shown(&shown, 1).is_none());
+        assert!(weak.upgrade().is_some());
+        let dropped = remove_shown(&shown, 2);
+        assert!(dropped.is_some());
+        drop(dropped);
+        assert!(weak.upgrade().is_none());
+    }
+
+    #[test]
+    fn replacing_a_shown_image_returns_the_previous_one_when_unreferenced() {
+        let shown = Mutex::new(HashMap::new());
+        let first = image();
+        let weak_first = Arc::downgrade(&first);
+        let second = image();
+        assert!(remember_shown(&shown, 7, first).is_none());
+        let replaced = remember_shown(&shown, 7, second.clone());
+        assert!(replaced.is_some());
+        drop(replaced);
+        assert!(weak_first.upgrade().is_none());
+        // Remembering the same image again is a no-op and does not drop it.
+        assert!(remember_shown(&shown, 7, second).is_none());
+        assert_eq!(lock(&shown).len(), 1);
     }
 
     fn node(
