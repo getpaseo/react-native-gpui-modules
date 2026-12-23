@@ -5,7 +5,7 @@ All notable changes to `@react-native-gpui/screens` are listed here. Each versio
 ## Unreleased
 
 - While a module animates a layout prop, core can fold the commits that touch no screens component instead of applying each one.
-- Builds against gpui-fast `ce2e17b`, and needs the runtime from getpaseo/react-native-gpui `fae0262` or newer.
+- Builds against gpui-fast `0a41a7a`, and needs the runtime from getpaseo/react-native-gpui `e60d256` or newer.
 
 ## 4.28.0-alpha.2 - 2026-11-12
 
