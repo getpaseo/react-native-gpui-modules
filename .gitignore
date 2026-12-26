@@ -7,3 +7,4 @@ target/
 /ci-out/
 # Cargo ignores a dependency crate's lockfile, so a tracked one only goes stale.
 modules/*/desktop/Cargo.lock
+modules/*/desktop/*/Cargo.lock

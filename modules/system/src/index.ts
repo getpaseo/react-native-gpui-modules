@@ -122,6 +122,28 @@ export function setJumpList(tasks: JumpListTask[]): Promise<void> {
   return NativeSystem.setJumpList(tasks);
 }
 
+/**
+ * Mutes the system's default audio output while an active claim is held.
+ *
+ * Overlapping calls are ref-counted so mute is applied only on the first active
+ * claim and never re-muted if the user manually unmutes. If the output was
+ * already muted or has no settable mute switch, this is a no-op and
+ * {@link restoreOutput} will leave the system state unchanged.
+ */
+export function muteOutput(): Promise<void> {
+  return NativeSystem.muteOutput();
+}
+
+/**
+ * Releases one output mute claim acquired through {@link muteOutput}.
+ *
+ * When the last claim is released, unmutes the exact output device that
+ * {@link muteOutput} muted. Extra calls without a matching claim are no-ops.
+ */
+export function restoreOutput(): Promise<void> {
+  return NativeSystem.restoreOutput();
+}
+
 export default {
   getLaunchAtLogin,
   setLaunchAtLogin,
@@ -134,4 +156,6 @@ export default {
   requestAttention,
   cancelAttention,
   setJumpList,
+  muteOutput,
+  restoreOutput,
 };

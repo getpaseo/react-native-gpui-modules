@@ -6,7 +6,9 @@ import {
   cancelAttention,
   getBadge,
   getIdleTime,
+  muteOutput,
   requestAttention,
+  restoreOutput,
   setBadge,
   getLaunchAtLogin,
   isContentProtected,
@@ -143,6 +145,12 @@ export function SystemFixture({
       record(
         `jumpList ${jumpList === 'ERR_UNSUPPORTED' ? 'ok' : `BAD ${jumpList}`}`,
       );
+      await muteOutput();
+      await muteOutput();
+      await restoreOutput();
+      await restoreOutput();
+      await restoreOutput();
+      record('outputMute ok');
       record('done ok');
     })().catch(error => {
       if (!cancelled) {

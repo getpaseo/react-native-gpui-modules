@@ -14,6 +14,8 @@ export interface Spec extends TurboModule {
   getBadge(): Promise<string | null>;
   requestAttention(critical: boolean): Promise<void>;
   cancelAttention(): Promise<void>;
+  muteOutput(): Promise<void>;
+  restoreOutput(): Promise<void>;
 }
 
 export default TurboModuleRegistry.getEnforcing<Spec>('RNGpuiSystem');

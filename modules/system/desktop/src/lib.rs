@@ -4,12 +4,15 @@ mod badge;
 mod idle;
 mod jumplist;
 mod login;
+mod output_mute;
 mod protection;
 mod restart;
 
 use rn_gpui_module::{ModuleError, ModuleThread, Value};
 
-pub struct System;
+pub struct System {
+    output_mute: output_mute::OutputMuteHandle,
+}
 
 pub fn failure(message: impl ToString) -> ModuleError {
     ModuleError::with_code("ERR_SYSTEM", message.to_string())
@@ -26,7 +29,9 @@ impl NativeSystemSpec for System {
     const THREAD: ModuleThread = ModuleThread::Main;
 
     fn new(_events: NativeSystemEvents) -> Self {
-        Self
+        Self {
+            output_mute: output_mute::OutputMuteHandle::system(),
+        }
     }
 
     async fn get_launch_at_login(&self) -> Result<bool, ModuleError> {
@@ -75,6 +80,16 @@ impl NativeSystemSpec for System {
 
     async fn get_idle_time(&self) -> Result<f64, ModuleError> {
         idle::seconds()
+    }
+
+    async fn mute_output(&self) -> Result<(), ModuleError> {
+        self.output_mute.mute_system().await;
+        Ok(())
+    }
+
+    async fn restore_output(&self) -> Result<(), ModuleError> {
+        self.output_mute.restore().await;
+        Ok(())
     }
 }
 

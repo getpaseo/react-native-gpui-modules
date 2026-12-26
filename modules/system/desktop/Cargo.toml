@@ -5,6 +5,7 @@ edition = "2021"
 
 [dependencies]
 rn-gpui-module = { version = "0.1" }
+rn-gpui-output-mute = { path = "output-mute" }
 # Login items: a launch agent on macOS, the Run key on Windows, an autostart entry on Linux.
 auto-launch = "0.6"
 libc = "0.2"

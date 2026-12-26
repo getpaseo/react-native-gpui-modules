@@ -55,6 +55,7 @@ pub fn restart(args: Option<Vec<String>>) -> Result<(), ModuleError> {
     }
     command.spawn().map_err(failure)?;
 
+    crate::output_mute::restore_all_registered();
     quit();
     Ok(())
 }
