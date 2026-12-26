@@ -55,13 +55,13 @@ impl StoreObserver for StackObserver {
         batch: &BatchView,
         tree: &TreeView,
         handle: &StoreHandle,
-        cx: &mut gpui::App,
+        _cx: &mut gpui::App,
     ) {
         let nested = nested_stacks(batch, tree);
         if std::env::var_os("RN_GPUI_DEBUG_SCREENS").is_some() && !nested.is_empty() {
             log::info!("[screens] nested stack tags={nested:?}");
         }
-        let plans = pop_plans(batch, tree, &nested, handle, cx);
+        let plans = pop_plans(batch, tree, &nested);
         for (tag, plan) in &plans {
             if plan.retain {
                 handle.retain_subtree(*tag);
@@ -185,7 +185,6 @@ impl StoreObserver for StackObserver {
         if let Some(revealed) = plan.revealed {
             handle.clear_transition(revealed, cx);
         }
-        let native_dismiss = state::with(|state| state.native_dismiss_pending == Some(child));
         let mode = transition::transition_mode(&plan.animation)
             .filter(|_| tree.animations_enabled())
             .map(transition::TransitionMode::reverse);
@@ -208,9 +207,7 @@ impl StoreObserver for StackObserver {
                 });
             }
         }
-        if !native_dismiss {
-            crate::lifecycle::dispatch_will(handle, Some(child), plan.revealed, cx);
-        }
+        crate::lifecycle::dispatch_will(handle, Some(child), plan.revealed, cx);
         if retained {
             let duration = mode.map(|mode| mode.duration()).unwrap_or_default();
             let revealed = plan.revealed;
@@ -220,14 +217,9 @@ impl StoreObserver for StackObserver {
                 log::info!("[screens] pop finished outgoing={child}");
                 crate::lifecycle::dispatch_did(handle, Some(child), revealed, cx);
             });
-        } else if !native_dismiss {
+        } else {
             crate::lifecycle::dispatch_did(handle, Some(child), plan.revealed, cx);
         }
-        state::with(|state| {
-            if state.native_dismiss_pending == Some(child) {
-                state.native_dismiss_pending = None;
-            }
-        });
     }
 
     fn on_remove(&self, tag: i32, _handle: &StoreHandle, _cx: &mut gpui::App) {
@@ -341,8 +333,6 @@ fn pop_plans(
     batch: &BatchView,
     tree: &TreeView,
     nested: &HashSet<i32>,
-    handle: &StoreHandle,
-    cx: &mut gpui::App,
 ) -> std::collections::HashMap<i32, PopPlan> {
     let removed: HashSet<i32> = batch
         .ops
@@ -384,9 +374,8 @@ fn pop_plans(
             continue;
         };
         let animation = props::stack_animation(&screen).to_string();
-        let native_dismiss = state::with(|state| state.native_dismiss_pending == Some(op.tag));
         let mode = transition::transition_mode(&animation).filter(|_| tree.animations_enabled());
-        let retain = !native_dismiss && revealed.is_some() && mode.is_some();
+        let retain = revealed.is_some() && mode.is_some();
         if retain {
             log::info!(
                 "[screens] preserve outgoing={} descendants={}",

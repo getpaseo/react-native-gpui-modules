@@ -28,10 +28,10 @@ test.each(['stack', 'native-stack'])(
     await desktopExpect(app.getByTestId('Details 1-title')).toBeVisible();
     await app.getByText('Open next detail').click();
     await desktopExpect(app.getByTestId('Details 2-title')).toBeVisible();
-    await app.press('escape');
+    await app.press('mod-[');
     await app.waitForIdle();
     await desktopExpect(app.getByTestId('Details 1-title')).toBeVisible();
-    await app.press('escape');
+    await app.press('mod-[');
     await app.waitForIdle();
     await desktopExpect(app.getByTestId('Home-title')).toBeVisible();
   },
@@ -73,7 +73,7 @@ test.each([
   await launch('NavigationFixture', scenario);
   await app.getByText('Open details').click();
   await desktopExpect(app.getByTestId('Details 1-title')).toBeVisible();
-  await app.press('escape');
+  await app.press('mod-[');
   await app.waitForIdle();
   await desktopExpect(app.getByTestId('Home-title')).toBeVisible();
 });
@@ -184,11 +184,11 @@ test('native stack slide, none and fade modes finish and pop all routes', async 
     await desktopExpect(app.getByTestId(`Details ${id}-title`)).toBeVisible();
   }
   for (const id of [3, 2, 1]) {
-    await app.press('escape');
+    await app.press('mod-[');
     await app.waitForIdle();
     await desktopExpect(app.getByTestId(`Details ${id}-title`)).toBeVisible();
   }
-  await app.press('escape');
+  await app.press('mod-[');
   await app.waitForIdle();
   await desktopExpect(app.getByTestId('Home-title')).toBeVisible();
   expect(app.readLogs()).toContain(
@@ -196,24 +196,19 @@ test('native stack slide, none and fade modes finish and pop all routes', async 
   );
 });
 
-test('one Escape dismisses one screen exactly once', async () => {
-  // Escape runs the dismissal animation itself and then tells JavaScript, which
-  // pops the screen. When the pop batch arrived, the flag that says "this
-  // dismissal already animated" had already been cleared, so the removal ran a
-  // second exit from the rest pose: the card came back and left again, and both
-  // lifecycle halves fired twice. Count them, against a log that names the tag.
-  // The fixture logs a `[nav-native]` pair per transition, which is the part of
-  // the dismissal JavaScript observes. The lifecycle events drive those.
+test('Escape leaves the native stack alone and back pops once', async () => {
   await launch('NavigationFixture', 'native-stack');
   await app.setAnimationsEnabled(true);
   await app.getByText('Open details').click();
   await desktopExpect(app.getByTestId('Details 1-title')).toBeVisible();
-  // The push logs its own transition start after the screen is visible.
   await expect
     .poll(() => app.readLogs())
     .toContain('[nav-native] transition end route=Details closing=false');
-  const before = app.readLogs().length;
   await app.press('escape');
+  await app.waitForIdle();
+  await desktopExpect(app.getByTestId('Details 1-title')).toBeVisible();
+  const before = app.readLogs().length;
+  await app.press('mod-[');
   await app.waitForIdle();
   await desktopExpect(app.getByTestId('Home-title')).toBeVisible();
   const after = app.readLogs().slice(before);
@@ -225,7 +220,6 @@ test('one Escape dismisses one screen exactly once', async () => {
   ];
   expect(starts).toHaveLength(1);
   expect(ends).toHaveLength(1);
-  // And the screen really is gone, rather than animating away and back.
   await desktopExpect(app.getByTestId('Details 1-title')).toBeHidden();
 });
 
