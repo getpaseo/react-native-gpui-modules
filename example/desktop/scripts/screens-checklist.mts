@@ -69,13 +69,13 @@ await withScenario('native-stack', async app => {
   await shot(app, 'native-stack-details-2');
 });
 
-// 3. Escape pops the outer stack once, and navigation still works after.
+// 3. Back pops the outer stack once, and navigation still works after.
 await withScenario('native-stack', async app => {
   await app.getByText('Open details').click();
   await app.getByTestId('details-1-next').click();
-  await app.press('escape');
+  await app.press('mod-[');
   await app.waitForIdle();
-  await shot(app, 'native-stack-after-escape');
+  await shot(app, 'native-stack-after-back');
 });
 
 // 5. hidden header: content starts at the top.
@@ -99,7 +99,7 @@ await withScenario('native-stack-overlay', async app => {
   await shot(app, 'overlay');
 });
 
-// 8. nested: the inner stack does not animate, Escape goes to the outer stack.
+// 8. nested: the inner stack does not animate.
 await withScenario('nested', async app => {
   await shot(app, 'nested-home');
 });

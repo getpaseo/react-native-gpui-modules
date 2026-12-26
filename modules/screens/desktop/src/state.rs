@@ -2,7 +2,7 @@
 //!
 //! Core hands an observer facts about a batch and forgets them; everything a
 //! stack has to remember between batches — which stacks are nested, which cards
-//! are leaving, what a dismissal already animated — is here.
+//! are leaving, which transitions are running — is here.
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
@@ -88,9 +88,6 @@ pub struct PopPlan {
 /// Everything the module remembers between batches.
 #[derive(Default)]
 pub struct State {
-    /// A native dismissal already ran the exit animation, so the removal must
-    /// not run a second one and must not send the "will" events again.
-    pub native_dismiss_pending: Option<i32>,
     /// Stacks that sit inside a screen, so only the outer stack animates.
     pub nested_stacks: HashSet<i32>,
     /// Cards leaving in this batch, by tag.
@@ -146,17 +143,17 @@ mod tests {
                 },
             );
             state.nested_stacks.insert(9);
-            state.native_dismiss_pending = Some(7);
+            state.roles.insert(7, (Role::Exit, 1.0));
         });
         clear_batch_state();
         with(|state| {
             assert!(state.pop_plans.is_empty());
             assert!(state.nested_stacks.contains(&9));
-            assert_eq!(state.native_dismiss_pending, Some(7));
+            assert_eq!(state.roles.get(&7), Some(&(Role::Exit, 1.0)));
         });
         with(|state| {
             state.nested_stacks.clear();
-            state.native_dismiss_pending = None;
+            state.roles.remove(&7);
         });
     }
 }

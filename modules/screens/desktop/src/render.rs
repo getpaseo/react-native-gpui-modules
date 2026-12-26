@@ -11,7 +11,7 @@ use crate::stack::{
 };
 use gpui::{div, prelude::*, AnyElement, App, MouseButton, SharedString, Window};
 use react_native_gpui::extensions::{
-    store_handle, ComponentNode, ComponentRenderer, Decoration, Portal, StoreHandle, TreeView,
+    store_handle, ComponentNode, ComponentRenderer, Decoration, Portal, TreeView,
 };
 use rn_gpui_sys::ffi::RectF;
 
@@ -127,7 +127,7 @@ fn covered_by_modal_sibling(node: &ComponentNode, tree: &TreeView) -> bool {
         })
 }
 
-/// The stack itself: it clips, and it owns the Escape gesture.
+/// The stack itself: it clips its children to its bounds.
 pub struct StackRenderer;
 
 impl ComponentRenderer for StackRenderer {
@@ -146,50 +146,6 @@ impl ComponentRenderer for StackRenderer {
             ..Decoration::default()
         }
     }
-
-    fn handles_keys(&self, _node: &ComponentNode) -> bool {
-        true
-    }
-
-    fn on_key_down(
-        &self,
-        node: &ComponentNode,
-        key: &str,
-        tree: &TreeView,
-        handle: &react_native_gpui::extensions::StoreHandle,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> bool {
-        if key != "escape" {
-            return false;
-        }
-        if has_screen_ancestor(node, tree) {
-            return false;
-        }
-        let screens: Vec<i32> = tree
-            .children(node.tag)
-            .into_iter()
-            .filter(|tag| {
-                tree.is_live(*tag) && tree.node(*tag).is_some_and(|n| n.component == SCREEN)
-            })
-            .collect();
-        let Some(top) = screens.last().copied() else {
-            return false;
-        };
-        if crate::state::with(|state| state.native_dismiss_pending.is_some()) {
-            return true;
-        }
-        dismiss_top(top, node.tag, tree, handle, window, cx);
-        true
-    }
-}
-
-/// Whether any ancestor of `node` is a screen, i.e. this stack is nested.
-fn has_screen_ancestor(node: &ComponentNode, tree: &TreeView) -> bool {
-    tree.ancestors(node.tag)
-        .into_iter()
-        .filter_map(|tag| tree.node(tag))
-        .any(|ancestor| ancestor.component == SCREEN)
 }
 
 /// The header bar: a background, a title and a back button.
@@ -315,71 +271,6 @@ impl ComponentRenderer for HeaderConfigRenderer {
     }
 }
 
-/// Escape dismisses the top screen the way a native gesture would.
-///
-/// The card runs its exit animation, the screen gets the `will` pair, and only
-/// when the animation ends does it get the final progress, the `did` pair and
-/// `topDismissed`. `native_dismiss_pending` tells the stack observer that this
-/// dismissal already ran its animation, so it must not run a second one.
-fn dismiss_top(
-    top: i32,
-    stack: i32,
-    tree: &TreeView,
-    handle: &StoreHandle,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    crate::state::with(|state| state.native_dismiss_pending = Some(top));
-    let incoming = previous_screen(top, stack, tree);
-    crate::lifecycle::dispatch_will(handle, Some(top), incoming, cx);
-    // The animation belongs to the screen being dismissed, not to the stack: a
-    // stack carries no `stackAnimation` prop of its own. A dismissal plays the
-    // entry mirrored, which is what `reverse` is for.
-    let animation = tree
-        .node(top)
-        .map(|node| props::stack_animation(&node).to_string())
-        .unwrap_or_default();
-    let mode = crate::transition::transition_mode(&animation)
-        .filter(|_| tree.animations_enabled())
-        .map(crate::transition::TransitionMode::reverse);
-    let duration = mode.map(|mode| mode.duration());
-    if let Some(mode) = mode {
-        let exit = crate::transition::transition(mode, crate::transition::Role::Exit, 1.0);
-        crate::state::with(|state| {
-            state.roles.insert(top, (crate::state::Role::Exit, 1.0));
-        });
-        handle.start_transition(top, exit, cx);
-        // The card underneath comes back to rest from wherever the push left
-        // it. Without this it stays offset for the whole dismissal.
-        if let Some(incoming) = incoming {
-            handle.clear_transition(incoming, cx);
-        }
-        handle.request_frame(window);
-    }
-    let finish = move |handle: &StoreHandle, cx: &mut App| {
-        handle.dispatch_event(
-            top,
-            "topTransitionProgress",
-            &serde_json::json!({"progress": 1, "closing": 1, "goingForward": 0}),
-            cx,
-        );
-        crate::lifecycle::dispatch_did(handle, Some(top), incoming, cx);
-        handle.dispatch_event(
-            top,
-            "topDismissed",
-            &serde_json::json!({ "dismissCount": 1 }),
-            cx,
-        );
-    };
-    match duration {
-        Some(duration) => {
-            let handle = handle.clone();
-            handle.after(duration, cx, move |handle, cx| finish(handle, cx));
-        }
-        None => finish(handle, cx),
-    }
-}
-
 /// A Fabric colour as GPUI sees it, alpha included.
 fn argb(color: u32) -> gpui::Hsla {
     let alpha = color >> 24;
@@ -453,17 +344,6 @@ fn has_title_subview(config: &ComponentNode, tree: &TreeView) -> bool {
             child.component == HEADER_SUBVIEW
                 && matches!(props::subview_type(&child), "title" | "center")
         })
-}
-
-/// The live screen directly below `top` in its stack, if any.
-fn previous_screen(top: i32, stack: i32, tree: &TreeView) -> Option<i32> {
-    let screens: Vec<i32> = tree
-        .children(stack)
-        .into_iter()
-        .filter(|tag| tree.is_live(*tag) && tree.node(*tag).is_some_and(|n| n.component == SCREEN))
-        .collect();
-    let index = screens.iter().position(|tag| *tag == top)?;
-    index.checked_sub(1).and_then(|i| screens.get(i)).copied()
 }
 
 /// The stack a screen sits in, walking up past intermediate containers.
@@ -604,7 +484,6 @@ pub const RENDERED_COMPONENTS: &[(&str, fn() -> Box<dyn ComponentRenderer>)] = &
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state;
     use std::sync::Arc;
 
     /// Builds a node with the props this module's C++ half would have produced.
@@ -736,6 +615,22 @@ mod tests {
             HeaderConfigRenderer.decorate(&node, &tree).display,
             Some(false)
         );
+    }
+
+    /// The stack must not attach a synchronous native key listener that steals
+    /// Escape on the UI thread before JS focused controls, overlays, or
+    /// keybindings receive `topKeyDown`.
+    #[test]
+    fn the_stack_does_not_intercept_keys_ahead_of_js() {
+        crate::rn_gpui_register();
+        let stack = node(STACK, 1, serde_json::json!({}));
+        let empty = tree(vec![], &[], 0.0);
+
+        assert!(!StackRenderer.handles_keys(&stack));
+        let registered = react_native_gpui::extensions::component_renderer(STACK)
+            .expect("RNSScreenStack renderer is registered");
+        assert!(!registered.handles_keys(&stack));
+        assert!(StackRenderer.decorate(&stack, &empty).clip);
     }
 
     /// The title and back button come from facts `decorate` recorded, so core
