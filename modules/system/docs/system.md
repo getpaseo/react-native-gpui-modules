@@ -94,3 +94,16 @@ await cancelAttention();
 ```
 
 `getBadge()` returns the text now shown, or `null`. A bounce is only made while another app is active. macOS only: other platforms reject with `ERR_UNSUPPORTED`; a taskbar overlay for Windows is not done.
+
+## Output mute
+
+```js
+import { muteOutput, restoreOutput } from '@react-native-gpui/system';
+
+await muteOutput();
+await restoreOutput();
+```
+
+Temporarily mutes the system's default audio output and restores it when the matching claim ends. Calls are ref-counted so overlapping callers mute only on the first active claim (`0 -> 1`) and restore when the last claim ends (`1 -> 0`). If the output was already muted before `muteOutput()`, or if the user manually unmutes while muted, the module never unmutes a pre-muted device and never re-mutes on subsequent overlapping claims. When the output device has no settable mute switch or no audio device is present, both calls resolve as no-ops. Any mute still owned by the module is restored automatically when the module tears down or the process exits cleanly.
+
+On macOS this uses CoreAudio (`kAudioDevicePropertyMute` on output scope) in-process and remembers the exact `AudioDeviceID` that was muted so `restoreOutput()` unmutes that same device even if the default output changes. On Windows it uses WASAPI (`IMMDeviceEnumerator` -> `eRender`/`eConsole` -> `IAudioEndpointVolume`) and remembers the exact endpoint ID (not tested on hardware yet). On Linux it uses `wpctl` (resolving the concrete node ID and `node.name` via `inspect @DEFAULT_AUDIO_SINK@` and verifying `node.name` before unmuting) with fallback to `pactl` (resolving the concrete sink via `get-default-sink`) (not tested on hardware yet).

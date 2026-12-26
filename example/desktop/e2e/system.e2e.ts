@@ -28,6 +28,7 @@ test('the system module controls login items and screen-capture protection', asy
     'badge ok',
     'attention ok',
     'jumpList ok',
+    'outputMute ok',
   ]) {
     expect(tree).toContain(expected);
   }

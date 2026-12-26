@@ -45,14 +45,37 @@ env.RN_GPUI_AUTOLINK_CMAKE ??= path.join(
 /// Crates whose tests cannot run, each with the reason, printed on every run.
 const SKIPPED = new Map([['rn-gpui-webview', 'it has no tests']]);
 
-const moduleCrates = (record.rustCrates ?? [])
-  .filter(crate => {
-    const resolved = fs.realpathSync(path.resolve(crate.cargoPath ?? ''));
-    return resolved.startsWith(path.join(repoRoot, 'modules') + path.sep);
-  })
+const moduleEntries = (record.rustCrates ?? []).filter(crate => {
+  const resolved = fs.realpathSync(path.resolve(crate.cargoPath ?? ''));
+  return resolved.startsWith(path.join(repoRoot, 'modules') + path.sep);
+});
+
+const moduleCrates = moduleEntries
   .map(crate => crate.crateName)
   .filter(name => typeof name === 'string')
   .sort();
+
+// Discover standalone helper sub-crates nested inside a module's desktop
+// directory (e.g. `modules/system/desktop/output-mute/Cargo.toml`) so their
+// unit tests run alongside the module crate in `npm run test:rust`.
+const nestedCrates = [];
+for (const crate of moduleEntries) {
+  const crateRoot = path.resolve(crate.cargoPath ?? '');
+  if (!fs.existsSync(crateRoot)) continue;
+  for (const child of fs.readdirSync(crateRoot, { withFileTypes: true })) {
+    if (!child.isDirectory() || child.name === 'src' || child.name === 'target')
+      continue;
+    const manifest = path.join(crateRoot, child.name, 'Cargo.toml');
+    if (!fs.existsSync(manifest)) continue;
+    const match = /^\s*name\s*=\s*"([^"]+)"/mu.exec(
+      fs.readFileSync(manifest, 'utf8'),
+    );
+    if (match && !moduleCrates.includes(match[1])) {
+      nestedCrates.push(match[1]);
+    }
+  }
+}
+nestedCrates.sort();
 
 // A crate that declares a `[workspace]` of its own is tested from its own
 // directory, and has to be: Cargo refuses to test a package with dev-dependencies
@@ -76,9 +99,10 @@ const isOwnWorkspace = name => {
 const ownWorkspace = moduleCrates.filter(
   name => !SKIPPED.has(name) && isOwnWorkspace(name),
 );
-const fromTester = moduleCrates.filter(
-  name => !SKIPPED.has(name) && !isOwnWorkspace(name),
-);
+const fromTester = [
+  ...moduleCrates.filter(name => !SKIPPED.has(name) && !isOwnWorkspace(name)),
+  ...nestedCrates.filter(name => !SKIPPED.has(name)),
+];
 const toRun = [...fromTester, ...ownWorkspace];
 process.stderr.write(
   `module crates: ${toRun.length > 0 ? toRun.join(', ') : 'none'}\n`,
