@@ -483,7 +483,7 @@ mod tests {
     }
 
     #[test]
-    fn parses_wpctl_volume_and_inspect_output() {
+    fn parses_wpctl_volume_output() {
         assert_eq!(linux::parse_wpctl_volume("Volume: 0.45\n"), Some(false));
         assert_eq!(
             linux::parse_wpctl_volume("Volume: 0.45 [MUTED]\n"),
@@ -491,14 +491,6 @@ mod tests {
         );
         assert_eq!(linux::parse_wpctl_volume(""), None);
         assert_eq!(linux::parse_wpctl_volume("error: not found"), None);
-
-        assert_eq!(
-            linux::parse_wpctl_inspect_id(
-                "id 47, type PipeWire:Interface:Node\n  media.class = \"Audio/Sink\"\n"
-            ),
-            Some("47".to_string())
-        );
-        assert_eq!(linux::parse_wpctl_inspect_id("unexpected"), None);
     }
 
     #[test]

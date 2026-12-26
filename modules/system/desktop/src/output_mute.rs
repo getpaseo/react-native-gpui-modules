@@ -11,15 +11,12 @@ extern "C" {
     fn atexit(cb: extern "C" fn()) -> std::ffi::c_int;
 }
 
-type RegisteredEntry = (
-    Weak<Mutex<OutputMuteController<SystemAudioOutput>>>,
-    Weak<AtomicBool>,
-);
+type RegisteredEntry<B> = (Weak<Mutex<OutputMuteController<B>>>, Weak<AtomicBool>);
 
-static EXIT_REGISTRY: OnceLock<Mutex<Vec<RegisteredEntry>>> = OnceLock::new();
+static EXIT_REGISTRY: OnceLock<Mutex<Vec<RegisteredEntry<SystemAudioOutput>>>> = OnceLock::new();
 static ATEXIT_ONCE: Once = Once::new();
 
-fn exit_registry() -> &'static Mutex<Vec<RegisteredEntry>> {
+fn exit_registry() -> &'static Mutex<Vec<RegisteredEntry<SystemAudioOutput>>> {
     EXIT_REGISTRY.get_or_init(|| Mutex::new(Vec::new()))
 }
 
@@ -31,7 +28,13 @@ fn register_for_exit(
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     entries.retain(|(ctrl, _)| ctrl.strong_count() > 0);
-    entries.push((Arc::downgrade(controller), Arc::downgrade(shutting_down)));
+    let weak_controller = Arc::downgrade(controller);
+    if !entries
+        .iter()
+        .any(|(ctrl, _)| Weak::ptr_eq(ctrl, &weak_controller))
+    {
+        entries.push((weak_controller, Arc::downgrade(shutting_down)));
+    }
     drop(entries);
 
     ATEXIT_ONCE.call_once(|| {
@@ -46,6 +49,21 @@ extern "C" fn restore_all_on_exit() {
     let _ = std::panic::catch_unwind(restore_all_registered);
 }
 
+fn restore_entries<B: AudioOutputBackend>(entries: &[RegisteredEntry<B>]) {
+    for (controller, shutting_down) in entries {
+        let Some(controller) = controller.upgrade() else {
+            continue;
+        };
+        let mut guard = controller
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(flag) = shutting_down.upgrade() {
+            flag.store(true, Ordering::SeqCst);
+        }
+        guard.restore_all();
+    }
+}
+
 /// Restores any active system output mutes owned by live `System` instances.
 pub fn restore_all_registered() {
     let Some(registry) = EXIT_REGISTRY.get() else {
@@ -55,17 +73,7 @@ pub fn restore_all_registered() {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .clone();
-    for (controller, shutting_down) in entries {
-        if let Some(flag) = shutting_down.upgrade() {
-            flag.store(true, Ordering::SeqCst);
-        }
-        if let Some(controller) = controller.upgrade() {
-            let mut guard = controller
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            guard.restore_all();
-        }
-    }
+    restore_entries(&entries);
 }
 
 struct CompletionState {
@@ -144,27 +152,25 @@ pub struct OutputMuteHandle<B: AudioOutputBackend + 'static = SystemAudioOutput>
     controller: Arc<Mutex<OutputMuteController<B>>>,
     shutting_down: Arc<AtomicBool>,
     worker: Mutex<Option<Worker>>,
-    register_exit: bool,
 }
 
 impl OutputMuteHandle<SystemAudioOutput> {
     pub fn system() -> Self {
-        Self::with_backend(SystemAudioOutput, true)
+        Self::with_backend(SystemAudioOutput)
     }
 }
 
 impl<B: AudioOutputBackend + 'static> OutputMuteHandle<B> {
     #[cfg(test)]
     fn new_for_test(backend: B) -> Self {
-        Self::with_backend(backend, false)
+        Self::with_backend(backend)
     }
 
-    fn with_backend(backend: B, register_exit: bool) -> Self {
+    fn with_backend(backend: B) -> Self {
         Self {
             controller: Arc::new(Mutex::new(OutputMuteController::new(backend))),
             shutting_down: Arc::new(AtomicBool::new(false)),
             worker: Mutex::new(None),
-            register_exit,
         }
     }
 
@@ -196,11 +202,13 @@ impl<B: AudioOutputBackend + 'static> OutputMuteHandle<B> {
                     while let Ok(command) = receiver.recv() {
                         match command {
                             Command::Mute(done) => {
-                                if !shutting_down.load(Ordering::SeqCst) {
-                                    controller
+                                {
+                                    let mut guard = controller
                                         .lock()
-                                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                                        .mute();
+                                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                                    if !shutting_down.load(Ordering::SeqCst) {
+                                        guard.mute();
+                                    }
                                 }
                                 done.signal();
                             }
@@ -245,9 +253,7 @@ impl<B: AudioOutputBackend + 'static> OutputMuteHandle<B> {
 
 impl OutputMuteHandle<SystemAudioOutput> {
     pub async fn mute_system(&self) {
-        if self.register_exit {
-            register_for_exit(&self.controller, &self.shutting_down);
-        }
+        register_for_exit(&self.controller, &self.shutting_down);
         self.mute().await;
     }
 }
@@ -361,6 +367,106 @@ mod tests {
             vec![
                 ("default".to_string(), true),
                 ("default".to_string(), false)
+            ]
+        );
+    }
+
+    #[test]
+    fn register_for_exit_deduplicates_and_prunes_dead_entries() {
+        use rn_gpui_output_mute::{OutputMuteController, SystemAudioOutput};
+        use std::sync::atomic::AtomicBool;
+        use std::sync::Weak;
+
+        let controller = Arc::new(Mutex::new(OutputMuteController::new(SystemAudioOutput)));
+        let shutting_down = Arc::new(AtomicBool::new(false));
+        let weak = Arc::downgrade(&controller);
+
+        super::register_for_exit(&controller, &shutting_down);
+        super::register_for_exit(&controller, &shutting_down);
+        super::register_for_exit(&controller, &shutting_down);
+
+        let count_live = {
+            let entries = super::exit_registry().lock().unwrap();
+            entries
+                .iter()
+                .filter(|(ctrl, _)| Weak::ptr_eq(ctrl, &weak))
+                .count()
+        };
+        assert_eq!(count_live, 1);
+
+        drop(controller);
+        let other = Arc::new(Mutex::new(OutputMuteController::new(SystemAudioOutput)));
+        let other_flag = Arc::new(AtomicBool::new(false));
+        super::register_for_exit(&other, &other_flag);
+
+        let count_after_drop = {
+            let entries = super::exit_registry().lock().unwrap();
+            entries
+                .iter()
+                .filter(|(ctrl, _)| Weak::ptr_eq(ctrl, &weak))
+                .count()
+        };
+        assert_eq!(count_after_drop, 0);
+    }
+
+    #[test]
+    fn restore_all_registered_restores_and_blocks_subsequent_mute() {
+        let backend = FakeBackend::new(false);
+        let handle = OutputMuteHandle::new_for_test(backend.clone());
+        block_on(handle.mute());
+        assert_eq!(backend.calls(), vec![("default".to_string(), true)]);
+
+        let entries = vec![(
+            Arc::downgrade(&handle.controller),
+            Arc::downgrade(&handle.shutting_down),
+        )];
+        super::restore_entries(&entries);
+        block_on(handle.mute());
+        assert_eq!(
+            backend.calls(),
+            vec![
+                ("default".to_string(), true),
+                ("default".to_string(), false),
+            ]
+        );
+    }
+
+    #[test]
+    fn command_mute_checks_shutting_down_under_controller_lock() {
+        let backend = FakeBackend::new(false);
+        let handle = OutputMuteHandle::new_for_test(backend.clone());
+        block_on(handle.mute());
+        assert_eq!(backend.calls(), vec![("default".to_string(), true)]);
+
+        // Queue a Command::Mute directly on the worker (bypassing enqueue()'s
+        // pre-check) while holding controller.lock(), mirroring the race where
+        // shutdown begins after enqueue() returned.
+        let future = {
+            let mut guard = handle.controller.lock().unwrap();
+            let (done, future) = super::Completion::pair();
+            {
+                let worker_slot = handle.worker.lock().unwrap();
+                worker_slot
+                    .as_ref()
+                    .unwrap()
+                    .sender
+                    .as_ref()
+                    .unwrap()
+                    .send(super::Command::Mute(done))
+                    .unwrap();
+            }
+            // Give the worker thread a chance to wake and block on controller.lock().
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            handle.shutting_down.store(true, super::Ordering::SeqCst);
+            guard.restore_all();
+            future
+        };
+        block_on(future);
+        assert_eq!(
+            backend.calls(),
+            vec![
+                ("default".to_string(), true),
+                ("default".to_string(), false),
             ]
         );
     }
