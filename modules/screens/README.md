@@ -12,7 +12,7 @@ Install it next to `react-native-screens`:
 npm install react-native-screens@4.28.x @react-native-gpui/screens
 ```
 
-The desktop side needs `@react-native-gpui/core` from [getpaseo/react-native-gpui](https://github.com/getpaseo/react-native-gpui) `e60d256` or newer; it does not compile against the npm release.
+The desktop side needs `@react-native-gpui/core` from [getpaseo/react-native-gpui](https://github.com/getpaseo/react-native-gpui) `c371197` or newer; it does not compile against the npm release.
 
 Keep using `react-native-screens` as you do on iOS and Android; its JavaScript API is unchanged. Autolinking builds the desktop side when the app is built.
 
