@@ -9,7 +9,7 @@
 //! ready.
 
 use crate::cache::{self, Cache};
-use crate::key::{node_key, Key};
+use crate::key::{Key, KeyCache};
 use crate::{svg_document, Sample, SAMPLE_OFFSETS};
 use gpui::{App, Window};
 use react_native_gpui::extensions::{rendering_node, ComponentNode, NodeHandle};
@@ -74,8 +74,23 @@ pub(crate) fn remove_shown(
     (Arc::strong_count(&removed) == 1).then_some(removed)
 }
 
+/// Cached raster keys per mounted `RNSVGSvgView` tag, cleared on unmount.
+fn keys() -> &'static Mutex<KeyCache> {
+    static KEYS: OnceLock<Mutex<KeyCache>> = OnceLock::new();
+    KEYS.get_or_init(|| Mutex::new(KeyCache::new()))
+}
+
+pub(crate) fn remove_tag(
+    keys: &Mutex<KeyCache>,
+    shown: &Mutex<HashMap<i32, Arc<gpui::RenderImage>>>,
+    tag: i32,
+) -> Option<Arc<gpui::RenderImage>> {
+    lock(keys).remove(tag);
+    remove_shown(shown, tag)
+}
+
 pub(crate) fn on_remove(tag: i32, cx: &mut App) {
-    if let Some(image) = remove_shown(shown(), tag) {
+    if let Some(image) = remove_tag(keys(), shown(), tag) {
         cx.drop_image(image, None);
     }
 }
@@ -134,7 +149,7 @@ pub fn image_for(
     window: &mut Window,
     cx: &mut App,
 ) -> Option<Arc<gpui::RenderImage>> {
-    let key = node_key(node, frame, scale);
+    let key = lock(keys()).key_for(node, frame, scale);
     let (hit, dropped) = {
         let mut cache = lock(cache::global());
         (cache.get(&key), cache.take_dropped())
@@ -421,6 +436,31 @@ mod tests {
         assert!(dropped.is_some());
         drop(dropped);
         assert!(weak.upgrade().is_none());
+    }
+
+    #[test]
+    fn unmounting_a_tag_clears_cached_key_and_shown_image() {
+        let keys = Mutex::new(KeyCache::new());
+        let shown = Mutex::new(HashMap::new());
+        let mut svg = node("RNSVGSvgView", serde_json::json!({"vbWidth": 24}), vec![]);
+        svg.tag = 99;
+        let props_weak = Arc::downgrade(&svg.props);
+        let frame = svg.frame;
+        let _ = lock(&keys).key_for(&svg, frame, 2.0);
+        drop(svg);
+        let img = image();
+        let img_weak = Arc::downgrade(&img);
+        assert!(remember_shown(&shown, 99, img).is_none());
+
+        assert_eq!(lock(&keys).len(), 1);
+        assert_eq!(lock(&shown).len(), 1);
+        let dropped = remove_tag(&keys, &shown, 99);
+        assert_eq!(lock(&keys).len(), 0);
+        assert_eq!(lock(&shown).len(), 0);
+        assert!(props_weak.upgrade().is_none());
+        assert!(dropped.is_some());
+        drop(dropped);
+        assert!(img_weak.upgrade().is_none());
     }
 
     #[test]
