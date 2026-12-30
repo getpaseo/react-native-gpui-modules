@@ -4,6 +4,7 @@ All notable changes to `@react-native-gpui/svg` are listed here. Each version's 
 
 ## Unreleased
 
+- Cache each mounted `RNSVGSvgView`'s computed raster key against its subtree's `(child_count, props, component)` fingerprint and `(width, height, scale)` so position-only scroll repaints skip recursive JSON traversal and hashing, clear cached entries on unmount, and replace double `SipHash-1-3` hashing with a single deterministic 128-bit hash on cache misses.
 - Release each `RNSVGSvgView` node's last-shown `RenderImage` when the node unmounts, instead of retaining deleted tags indefinitely.
 - Drop unreferenced evicted or replaced SVG `RenderImage`s from GPUI's sprite atlas via `cx.drop_image(...)`.
 - Lower the default SVG raster cache limit from 64 MB to 16 MB (`RN_GPUI_SVG_CACHE_MB` still overrides it).
