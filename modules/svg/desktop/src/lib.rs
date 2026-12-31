@@ -924,4 +924,134 @@ mod svg_paint_tests {
         assert!(doc.contains("fy=\"100%\""), "{doc}");
         assert!(doc.contains("gradientTransform=\"scale(1 0.5)\""), "{doc}");
     }
+
+    #[test]
+    fn sparse_svg_props_preserve_defaults_and_inheritance_overrides() {
+        use super::svg_document;
+        use react_native_gpui::extensions::ComponentNode;
+        use rn_gpui_sys::ffi::RectF;
+        use std::sync::Arc;
+
+        let node = |component: &str, props: serde_json::Value, children: Vec<ComponentNode>| {
+            ComponentNode {
+                component: component.into(),
+                tag: 1,
+                frame: RectF {
+                    x: 0.0,
+                    y: 0.0,
+                    w: 24.0,
+                    h: 24.0,
+                },
+                scale: (1.0, 1.0),
+                props: Arc::new(props),
+                parent: None,
+                children,
+            }
+        };
+
+        let root = node(
+            "RNSVGSvgView",
+            json!({"vbWidth": 24, "vbHeight": 24, "align": "xMidYMid"}),
+            vec![node(
+                "RNSVGGroup",
+                json!({
+                    "fill": null,
+                    "stroke": {"type": 2},
+                    "strokeWidth": 2,
+                    "strokeLinecap": 1,
+                    "strokeLinejoin": 1
+                }),
+                vec![
+                    node("RNSVGPath", json!({"d": "M0 0L1 1"}), vec![]),
+                    node(
+                        "RNSVGPath",
+                        json!({
+                            "d": "M1 1L2 2",
+                            "fill": {"type": 0, "payload": 0xff000000_u32},
+                            "fillRule": 1,
+                            "strokeLinecap": 0,
+                            "strokeLinejoin": 0
+                        }),
+                        vec![],
+                    ),
+                ],
+            )],
+        );
+        let doc = svg_document(&root, root.frame, None);
+        assert_eq!(
+            doc,
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" preserveAspectRatio=\"xMidYMid meet\">\
+<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\
+<path d=\"M0 0L1 1\"></path>\
+<path d=\"M1 1L2 2\" fill=\"rgba(0, 0, 0, 1)\" fill-rule=\"nonzero\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\"></path>\
+</g></svg>"
+        );
+    }
+
+    #[test]
+    fn sparse_svg_props_keep_explicit_none_and_non_default_blur_values() {
+        use super::svg_document;
+        use react_native_gpui::extensions::ComponentNode;
+        use rn_gpui_sys::ffi::RectF;
+        use std::sync::Arc;
+
+        let node = |component: &str, props: serde_json::Value, children: Vec<ComponentNode>| {
+            ComponentNode {
+                component: component.into(),
+                tag: 1,
+                frame: RectF {
+                    x: 0.0,
+                    y: 0.0,
+                    w: 24.0,
+                    h: 24.0,
+                },
+                scale: (1.0, 1.0),
+                props: Arc::new(props),
+                parent: None,
+                children,
+            }
+        };
+
+        let root = node(
+            "RNSVGSvgView",
+            json!({}),
+            vec![
+                node(
+                    "RNSVGGroup",
+                    json!({"fill": {"type": 0, "payload": 0xff112233_u32}}),
+                    vec![node("RNSVGPath", json!({"d": "M0 0", "fill": null}), vec![])],
+                ),
+                node(
+                    "RNSVGDefs",
+                    json!({}),
+                    vec![node(
+                        "RNSVGFilter",
+                        json!({}),
+                        vec![
+                            node(
+                                "RNSVGFeGaussianBlur",
+                                json!({"edgeMode": "none", "stdDeviationX": 2, "stdDeviationY": 0}),
+                                vec![],
+                            ),
+                            node(
+                                "RNSVGFeGaussianBlur",
+                                json!({"edgeMode": "none", "stdDeviationX": 0, "stdDeviationY": 3}),
+                                vec![],
+                            ),
+                        ],
+                    )],
+                ),
+            ],
+        );
+        let doc = svg_document(&root, root.frame, None);
+        assert!(doc.contains("<path d=\"M0 0\" fill=\"none\"></path>"), "{doc}");
+        assert!(
+            doc.contains("<feGaussianBlur edgeMode=\"none\" stdDeviation=\"2 0\"></feGaussianBlur>"),
+            "{doc}"
+        );
+        assert!(
+            doc.contains("<feGaussianBlur edgeMode=\"none\" stdDeviation=\"0 3\"></feGaussianBlur>"),
+            "{doc}"
+        );
+    }
 }

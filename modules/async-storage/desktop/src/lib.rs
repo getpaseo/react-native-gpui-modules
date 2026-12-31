@@ -262,3 +262,29 @@ impl NativeAsyncStorageSpec for AsyncStorage {
 pub fn rn_gpui_register() {
     rn_gpui_module::register(native_async_storage_module::<AsyncStorage>());
 }
+
+#[cfg(test)]
+mod tests {
+    use super::merged;
+    use serde_json::json;
+
+    #[test]
+    fn merges_nested_objects_and_overrides_scalars() {
+        let out = merged(
+            r#"{"z":1,"a":{"b":1,"c":2},"d":3}"#,
+            r#"{"a":{"c":9,"e":4},"f":5}"#,
+        );
+        let parsed: serde_json::Value = serde_json::from_str(&out).expect("valid json");
+        assert_eq!(
+            parsed,
+            json!({"a": {"b": 1, "c": 9, "e": 4}, "d": 3, "f": 5, "z": 1})
+        );
+    }
+
+    #[test]
+    fn replaces_non_object_values_and_falls_back_on_invalid_json() {
+        assert_eq!(merged(r#"{"a":1}"#, r#"{"a":{"b":2}}"#), r#"{"a":{"b":2}}"#);
+        assert_eq!(merged("not json", r#"{"a":1}"#), r#"{"a":1}"#);
+        assert_eq!(merged(r#"{"a":1}"#, "plain"), "plain");
+    }
+}
