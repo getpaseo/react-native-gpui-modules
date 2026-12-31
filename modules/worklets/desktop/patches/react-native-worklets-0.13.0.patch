@@ -105,3 +105,230 @@
  #include <memory>
  #include <sstream>
  #include <string>
+--- a/worklets/SharedItems/UnpackerLoader.h
++++ b/worklets/SharedItems/UnpackerLoader.h
+@@ -51,13 +51,16 @@
+   static void installUnpacker(facebook::jsi::Runtime &rt, const CodeUnpacker &unpacker) {
+ #ifndef NDEBUG
+     if (!unpacker.sourceMap.empty()) {
+-      rt.global()
+-          .getPropertyAsFunction(rt, "evalWithSourceMap")
+-          .call(rt, unpacker.code, unpacker.location, unpacker.sourceMap)
+-          .getObject(rt)
+-          .getFunction(rt)
+-          .call(rt);
+-      return;
++      auto evalWithSourceMap = rt.global().getProperty(rt, "evalWithSourceMap");
++      if (evalWithSourceMap.isObject() && evalWithSourceMap.asObject(rt).isFunction(rt)) {
++        evalWithSourceMap.asObject(rt)
++            .asFunction(rt)
++            .call(rt, unpacker.code, unpacker.location, unpacker.sourceMap)
++            .getObject(rt)
++            .getFunction(rt)
++            .call(rt);
++        return;
++      }
+     }
+ #endif // NDEBUG
+     rt.evaluateJavaScript(std::make_shared<facebook::jsi::StringBuffer>(unpacker.code), unpacker.location)
+--- a/worklets/WorkletRuntime/HermesProfiling.cpp
++++ b/worklets/WorkletRuntime/HermesProfiling.cpp
+@@ -1,5 +1,18 @@
+ #include <worklets/WorkletRuntime/HermesProfiling.h>
+ 
++#ifndef WORKLETS_USE_HERMES
++#if defined(__has_include)
++#if __has_include(<hermes/hermes.h>)
++#define WORKLETS_USE_HERMES 1
++#else
++#define WORKLETS_USE_HERMES 0
++#endif
++#else
++#define WORKLETS_USE_HERMES 1
++#endif
++#endif
++
++#if WORKLETS_USE_HERMES
+ #include <hermes/hermes.h>
+ 
+ #include <chrono>
+@@ -19,9 +32,10 @@
+ 
+ void startProfiling(facebook::jsi::Runtime &rt, double meanHzFreq) {
+   auto *ihermes = facebook::jsi::castInterface<facebook::hermes::IHermes>(&rt);
+-  if (ihermes) {
+-    ihermes->registerForProfiling();
++  if (!ihermes) {
++    return;
+   }
++  ihermes->registerForProfiling();
+   auto *api = facebook::jsi::castInterface<facebook::hermes::IHermesRootAPI>(facebook::hermes::makeHermesRootAPI());
+   if (api) {
+     api->enableSamplingProfiler(meanHzFreq);
+@@ -29,17 +43,31 @@
+ }
+ 
+ std::string stopProfiling(facebook::jsi::Runtime &rt) {
++  auto *ihermes = facebook::jsi::castInterface<facebook::hermes::IHermes>(&rt);
++  if (!ihermes) {
++    return "";
++  }
+   std::string path = generateUniqueProfilePath();
+   auto *api = facebook::jsi::castInterface<facebook::hermes::IHermesRootAPI>(facebook::hermes::makeHermesRootAPI());
+   if (api) {
+     api->dumpSampledTraceToFile(path);
+     api->disableSamplingProfiler();
+   }
+-  auto *ihermes = facebook::jsi::castInterface<facebook::hermes::IHermes>(&rt);
+-  if (ihermes) {
+-    ihermes->unregisterForProfiling();
+-  }
++  ihermes->unregisterForProfiling();
+   return path;
+ }
+ 
+ } // namespace worklets
++#else
++#include <string>
++
++namespace worklets {
++
++void startProfiling(facebook::jsi::Runtime &, double) {}
++
++std::string stopProfiling(facebook::jsi::Runtime &) {
++  return "";
++}
++
++} // namespace worklets
++#endif
+--- a/worklets/WorkletRuntime/WorkletHermesRuntime.cpp
++++ b/worklets/WorkletRuntime/WorkletHermesRuntime.cpp
+@@ -1,6 +1,8 @@
+-#include <worklets/Tools/ScriptBuffer.h>
+ #include <worklets/WorkletRuntime/WorkletHermesRuntime.h>
+ 
++#if WORKLETS_USE_HERMES
++#include <worklets/Tools/ScriptBuffer.h>
++
+ #include <jsi/jsi.h>
+ 
+ #include <cstdint>
+@@ -56,3 +58,4 @@
+ WorkletHermesRuntime::~WorkletHermesRuntime() = default;
+ 
+ } // namespace worklets
++#endif // WORKLETS_USE_HERMES
+--- a/worklets/WorkletRuntime/WorkletHermesRuntime.h
++++ b/worklets/WorkletRuntime/WorkletHermesRuntime.h
+@@ -1,5 +1,18 @@
+ #pragma once
+ 
++#ifndef WORKLETS_USE_HERMES
++#if defined(__has_include)
++#if __has_include(<hermes/hermes.h>)
++#define WORKLETS_USE_HERMES 1
++#else
++#define WORKLETS_USE_HERMES 0
++#endif
++#else
++#define WORKLETS_USE_HERMES 1
++#endif
++#endif
++
++#if WORKLETS_USE_HERMES
+ #include <hermes/hermes.h>
+ #include <jsi/decorator.h>
+ #include <jsi/jsi.h>
+@@ -98,3 +111,4 @@
+ };
+ 
+ } // namespace worklets
++#endif // WORKLETS_USE_HERMES
+--- a/worklets/WorkletRuntime/WorkletRuntime.cpp
++++ b/worklets/WorkletRuntime/WorkletRuntime.cpp
+@@ -5,7 +5,23 @@
+ #include <worklets/Tools/JSLogger.h>
+ #include <worklets/WorkletRuntime/RuntimeHolder.h>
+ #include <worklets/WorkletRuntime/ScriptLoader.h>
++#include "GpuiJsEngine.h"
++
++#ifndef WORKLETS_USE_HERMES
++#if defined(__has_include)
++#if __has_include(<hermes/hermes.h>)
++#define WORKLETS_USE_HERMES 1
++#else
++#define WORKLETS_USE_HERMES 0
++#endif
++#else
++#define WORKLETS_USE_HERMES 1
++#endif
++#endif
++
++#if WORKLETS_USE_HERMES
+ #include <worklets/WorkletRuntime/WorkletHermesRuntime.h>
++#endif
+ #include <worklets/WorkletRuntime/WorkletRuntime.h>
+ #include <worklets/WorkletRuntime/WorkletRuntimeCollector.h>
+ #include <worklets/WorkletRuntime/WorkletRuntimeDecorator.h>
+@@ -55,9 +71,30 @@
+ 
+ static std::shared_ptr<jsi::Runtime>
+ makeRuntime(const std::shared_ptr<std::recursive_mutex> &runtimeMutex, bool enableLocking, bool enableMicrotaskQueue) {
+-  auto config = ::hermes::vm::RuntimeConfig::Builder().withMicrotaskQueue(enableMicrotaskQueue).build();
+-  auto hermesRuntime = facebook::hermes::makeHermesRuntime(config);
+-  std::shared_ptr<jsi::Runtime> jsiRuntime = std::make_shared<WorkletHermesRuntime>(std::move(hermesRuntime));
++  std::shared_ptr<jsi::Runtime> jsiRuntime;
++  const auto &engine = rngpui::activeJsEngine();
++  if (engine.makeSecondaryRuntime) {
++    auto secondaryRuntime = engine.makeSecondaryRuntime(
++        rngpui::SecondaryRuntimeOptions{.enableMicrotaskQueue = enableMicrotaskQueue});
++    if (!secondaryRuntime) {
++      throw std::runtime_error(
++          "[Worklets] Active JS engine '" + engine.info.name + "' returned a null secondary runtime.");
++    }
++    jsiRuntime = std::shared_ptr<jsi::Runtime>(std::move(secondaryRuntime));
++  }
++#if WORKLETS_USE_HERMES
++  else {
++    auto config = ::hermes::vm::RuntimeConfig::Builder().withMicrotaskQueue(enableMicrotaskQueue).build();
++    auto hermesRuntime = facebook::hermes::makeHermesRuntime(config);
++    jsiRuntime = std::make_shared<WorkletHermesRuntime>(std::move(hermesRuntime));
++  }
++#else
++  else {
++    throw std::runtime_error(
++        "[Worklets] Active JS engine '" + engine.info.name +
++        "' does not provide makeSecondaryRuntime and Hermes is not linked.");
++  }
++#endif
+   if (!enableLocking) {
+     return jsiRuntime;
+   }
+--- a/worklets/WorkletRuntime/WorkletRuntimeDecorator.cpp
++++ b/worklets/WorkletRuntime/WorkletRuntimeDecorator.cpp
+@@ -225,6 +225,25 @@
+ 
+   if (enableMicrotaskQueue) {
+     jsi_utils::installJsiFunction(rt, "__drainMicrotasks", [](jsi::Runtime &rt) { rt.drainMicrotasks(); });
++    if (!rt.global().hasProperty(rt, "HermesInternal")) {
++      auto enqueueJob = jsi::Function::createFromHostFunction(
++          rt,
++          jsi::PropNameID::forAscii(rt, "enqueueJob"),
++          1,
++          [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
++            if (count < 1 || !args[0].isObject() || !args[0].asObject(rt).isFunction(rt)) {
++              throw jsi::JSError(rt, "enqueueJob requires a function");
++            }
++            rt.queueMicrotask(args[0].asObject(rt).asFunction(rt));
++            return jsi::Value::undefined();
++          });
++      if (!rt.global().hasProperty(rt, "queueMicrotask")) {
++        rt.global().setProperty(rt, "queueMicrotask", enqueueJob);
++      }
++      jsi::Object hermesInternal(rt);
++      hermesInternal.setProperty(rt, "enqueueJob", std::move(enqueueJob));
++      rt.global().setProperty(rt, "HermesInternal", std::move(hermesInternal));
++    }
+   }
+ 
+   jsi_utils::installJsiFunction(

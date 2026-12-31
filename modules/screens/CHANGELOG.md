@@ -6,7 +6,7 @@ All notable changes to `@react-native-gpui/screens` are listed here. Each versio
 
 - Stop intercepting Escape in `RNSScreenStack` so JS focused controls, overlays, and keybindings receive Escape instead of unconditionally dismissing the top screen.
 - While a module animates a layout prop, core can fold the commits that touch no screens component instead of applying each one.
-- Builds against gpui-fast `923e5be`, and needs the runtime from getpaseo/react-native-gpui `c371197` or newer.
+- Builds against gpui-fast `e5249452`, and needs the runtime from getpaseo/react-native-gpui `a1453040` or newer.
 
 ## 4.28.0-alpha.2 - 2026-11-12
 
