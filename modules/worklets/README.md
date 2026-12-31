@@ -14,6 +14,8 @@ npm install react-native-worklets@0.13.x @react-native-gpui/worklets
 
 Install the regular npm release of `react-native-worklets`. Its C++ needs small fixes to build with MSVC and on Linux; this package applies them to a copy in the desktop build directory and never changes `node_modules`.
 
+The desktop side needs `@react-native-gpui/core` from [getpaseo/react-native-gpui](https://github.com/getpaseo/react-native-gpui) `a1453040` or newer so worklet runtimes can use `GpuiJsEngine::makeSecondaryRuntime` when the active JS engine provides one (falling back to Hermes only when `@react-native-gpui/hermes` is linked).
+
 Keep using `react-native-worklets` as you do on iOS and Android; its JavaScript API is unchanged. Autolinking builds the desktop side when the app is built.
 
 ## Documentation

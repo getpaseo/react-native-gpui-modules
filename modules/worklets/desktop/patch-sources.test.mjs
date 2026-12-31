@@ -76,4 +76,47 @@ describe('the shipped patches', () => {
       }
     }
   });
+
+  test('worklets patch wires makeSecondaryRuntime and guards Hermes includes', () => {
+    const source = path.join(
+      root,
+      'node_modules/react-native-worklets/Common/cpp',
+    );
+    const patchPath = path.join(
+      root,
+      'modules/worklets/desktop/patches/react-native-worklets-0.13.0.patch',
+    );
+    const files = new Map(
+      parsePatch(fs.readFileSync(patchPath, 'utf8')).map(file => [
+        file.path,
+        applyHunks(
+          fs.readFileSync(path.join(source, file.path), 'utf8'),
+          file.hunks,
+          file.path,
+        ),
+      ]),
+    );
+
+    const workletRuntime = files.get(
+      'worklets/WorkletRuntime/WorkletRuntime.cpp',
+    );
+    expect(workletRuntime).toContain('rngpui::activeJsEngine()');
+    expect(workletRuntime).toContain('engine.makeSecondaryRuntime');
+    expect(workletRuntime).toContain('#if WORKLETS_USE_HERMES');
+
+    for (const rel of [
+      'worklets/WorkletRuntime/HermesProfiling.cpp',
+      'worklets/WorkletRuntime/WorkletHermesRuntime.h',
+      'worklets/WorkletRuntime/WorkletHermesRuntime.cpp',
+    ]) {
+      expect(files.get(rel)).toContain('#if WORKLETS_USE_HERMES');
+    }
+
+    expect(files.get('worklets/SharedItems/UnpackerLoader.h')).toContain(
+      'evalWithSourceMap.isObject()',
+    );
+    expect(
+      files.get('worklets/WorkletRuntime/WorkletRuntimeDecorator.cpp'),
+    ).toContain('rt.queueMicrotask');
+  });
 });
