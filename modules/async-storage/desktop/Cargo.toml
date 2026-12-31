@@ -6,7 +6,7 @@ edition = "2021"
 [dependencies]
 rn-gpui-module = { version = "0.1" }
 redb = "2"
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = "1"
 dirs = "5"
 
 [build-dependencies]

@@ -3,8 +3,10 @@
 
 #include <react/renderer/components/rnsvg/Props.h>
 
+#include <algorithm>
 #include <folly/json.h>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -53,85 +55,158 @@ folly::dynamic svgJsonValue(const std::vector<Float>& values) {
   return result;
 }
 
+bool isDefaultSvgValue(const std::string& value) {
+  return value.empty();
+}
+bool isDefaultSvgValue(const std::vector<std::string>& value) {
+  return value.empty();
+}
+bool isDefaultSvgValue(const std::vector<Float>& value) {
+  return value.empty();
+}
+bool isDefaultSvgValue(const SharedColor& value) {
+  return !value;
+}
+bool isDefaultSvgValue(const folly::dynamic& value) {
+  return value.isNull();
+}
+bool isDefaultSvgValue(const Float& value) {
+  return value == 0.0f;
+}
+bool isDefaultSvgValue(int value) {
+  return value == 0;
+}
+bool isDefaultSvgValue(RNSVGFilterFilterUnits value) {
+  return value == RNSVGFilterFilterUnits::ObjectBoundingBox;
+}
+bool isDefaultSvgValue(RNSVGFilterPrimitiveUnits value) {
+  return value == RNSVGFilterPrimitiveUnits::UserSpaceOnUse;
+}
+bool isDefaultSvgValue(RNSVGFeBlendMode value) {
+  return value == RNSVGFeBlendMode::Normal;
+}
+bool isDefaultSvgValue(RNSVGFeColorMatrixType value) {
+  return value == RNSVGFeColorMatrixType::Matrix;
+}
+bool isDefaultSvgValue(RNSVGFeCompositeOperator1 value) {
+  return value == RNSVGFeCompositeOperator1::Over;
+}
+
+template <typename T>
+bool hasSvgProp(const T& props, std::string_view key) {
+  if constexpr (requires { props.propList; }) {
+    return std::find(props.propList.begin(), props.propList.end(), key) !=
+           props.propList.end();
+  } else {
+    return true;
+  }
+}
+
 template <typename T>
 folly::dynamic svgPropsJson(const T& props) {
   folly::dynamic result = folly::dynamic::object();
 #define RN_GPUI_COPY_SVG_PROP(name)       \
   if constexpr (requires { props.name; }) \
   result[#name] = svgJsonValue(props.name)
-  RN_GPUI_COPY_SVG_PROP(name);
-  RN_GPUI_COPY_SVG_PROP(d);
-  RN_GPUI_COPY_SVG_PROP(x);
-  RN_GPUI_COPY_SVG_PROP(y);
-  RN_GPUI_COPY_SVG_PROP(x1);
-  RN_GPUI_COPY_SVG_PROP(y1);
-  RN_GPUI_COPY_SVG_PROP(x2);
-  RN_GPUI_COPY_SVG_PROP(y2);
-  RN_GPUI_COPY_SVG_PROP(fx);
-  RN_GPUI_COPY_SVG_PROP(fy);
-  RN_GPUI_COPY_SVG_PROP(cx);
-  RN_GPUI_COPY_SVG_PROP(cy);
-  RN_GPUI_COPY_SVG_PROP(r);
-  RN_GPUI_COPY_SVG_PROP(rx);
-  RN_GPUI_COPY_SVG_PROP(ry);
-  RN_GPUI_COPY_SVG_PROP(gradient);
-  RN_GPUI_COPY_SVG_PROP(gradientUnits);
-  RN_GPUI_COPY_SVG_PROP(gradientTransform);
-  RN_GPUI_COPY_SVG_PROP(width);
-  RN_GPUI_COPY_SVG_PROP(height);
-  RN_GPUI_COPY_SVG_PROP(vbWidth);
-  RN_GPUI_COPY_SVG_PROP(vbHeight);
-  RN_GPUI_COPY_SVG_PROP(minX);
-  RN_GPUI_COPY_SVG_PROP(minY);
-  RN_GPUI_COPY_SVG_PROP(align);
-  RN_GPUI_COPY_SVG_PROP(meetOrSlice);
-  RN_GPUI_COPY_SVG_PROP(opacity);
-  RN_GPUI_COPY_SVG_PROP(color);
-  RN_GPUI_COPY_SVG_PROP(propList);
-  RN_GPUI_COPY_SVG_PROP(fill);
-  RN_GPUI_COPY_SVG_PROP(fillOpacity);
-  RN_GPUI_COPY_SVG_PROP(fillRule);
-  RN_GPUI_COPY_SVG_PROP(stroke);
-  RN_GPUI_COPY_SVG_PROP(strokeOpacity);
-  RN_GPUI_COPY_SVG_PROP(strokeWidth);
-  RN_GPUI_COPY_SVG_PROP(strokeLinecap);
-  RN_GPUI_COPY_SVG_PROP(strokeLinejoin);
-  RN_GPUI_COPY_SVG_PROP(strokeDasharray);
-  RN_GPUI_COPY_SVG_PROP(strokeDashoffset);
-  RN_GPUI_COPY_SVG_PROP(strokeMiterlimit);
-  RN_GPUI_COPY_SVG_PROP(matrix);
-  RN_GPUI_COPY_SVG_PROP(mask);
-  RN_GPUI_COPY_SVG_PROP(clipPath);
-  RN_GPUI_COPY_SVG_PROP(offset);
-  RN_GPUI_COPY_SVG_PROP(stopColor);
-  RN_GPUI_COPY_SVG_PROP(stopOpacity);
+#define RN_GPUI_COPY_SVG_PROP_IF(name, condition) \
+  if constexpr (requires { props.name; }) {       \
+    if (condition)                                \
+      result[#name] = svgJsonValue(props.name);   \
+  }
+#define RN_GPUI_COPY_SVG_NON_DEFAULT(name) \
+  RN_GPUI_COPY_SVG_PROP_IF(name, !isDefaultSvgValue(props.name))
+#define RN_GPUI_COPY_SVG_OPACITY(name) \
+  RN_GPUI_COPY_SVG_PROP_IF(name, props.name != 1.0f)
+  // Paint/stroke props are gated by propList here so propList itself and
+  // unset defaults (including react-native-svg's default black fill) are
+  // omitted. Values inside propList are kept even at defaults so they still
+  // override attributes inherited from an ancestor <g>.
+#define RN_GPUI_COPY_SVG_PAINT_PROP(name) \
+  RN_GPUI_COPY_SVG_PROP_IF(name, hasSvgProp(props, #name))
+#define RN_GPUI_COPY_SVG_PAINT_PROP_NON_NULL(name) \
+  RN_GPUI_COPY_SVG_PROP_IF(                        \
+      name, hasSvgProp(props, #name) && !props.name.isNull())
+  RN_GPUI_COPY_SVG_NON_DEFAULT(name);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(d);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(x);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(y);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(x1);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(y1);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(x2);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(y2);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(fx);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(fy);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(cx);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(cy);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(r);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(rx);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(ry);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(gradient);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(gradientUnits);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(gradientTransform);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(width);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(height);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(vbWidth);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(vbHeight);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(minX);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(minY);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(align);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(meetOrSlice);
+  RN_GPUI_COPY_SVG_OPACITY(opacity);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(color);
+  RN_GPUI_COPY_SVG_PAINT_PROP(fill);
+  RN_GPUI_COPY_SVG_PAINT_PROP(fillOpacity);
+  RN_GPUI_COPY_SVG_PAINT_PROP(fillRule);
+  RN_GPUI_COPY_SVG_PAINT_PROP(stroke);
+  RN_GPUI_COPY_SVG_PAINT_PROP(strokeOpacity);
+  RN_GPUI_COPY_SVG_PAINT_PROP_NON_NULL(strokeWidth);
+  RN_GPUI_COPY_SVG_PAINT_PROP(strokeLinecap);
+  RN_GPUI_COPY_SVG_PAINT_PROP(strokeLinejoin);
+  RN_GPUI_COPY_SVG_PAINT_PROP_NON_NULL(strokeDasharray);
+  RN_GPUI_COPY_SVG_PAINT_PROP(strokeDashoffset);
+  RN_GPUI_COPY_SVG_PAINT_PROP(strokeMiterlimit);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(matrix);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(mask);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(clipPath);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(offset);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(stopColor);
+  RN_GPUI_COPY_SVG_OPACITY(stopOpacity);
   if constexpr (requires { props.filter; }) {
     if constexpr (std::is_same_v<
                       std::remove_cvref_t<decltype(props.filter)>,
-                      std::string>)
-      result["filter"] = props.filter;
+                      std::string>) {
+      if (!props.filter.empty())
+        result["filter"] = props.filter;
+    }
   }
-  RN_GPUI_COPY_SVG_PROP(filterUnits);
-  RN_GPUI_COPY_SVG_PROP(primitiveUnits);
-  RN_GPUI_COPY_SVG_PROP(result);
-  RN_GPUI_COPY_SVG_PROP(in1);
-  RN_GPUI_COPY_SVG_PROP(in2);
-  RN_GPUI_COPY_SVG_PROP(mode);
-  RN_GPUI_COPY_SVG_PROP(type);
-  RN_GPUI_COPY_SVG_PROP(values);
-  RN_GPUI_COPY_SVG_PROP(operator1);
-  RN_GPUI_COPY_SVG_PROP(k1);
-  RN_GPUI_COPY_SVG_PROP(k2);
-  RN_GPUI_COPY_SVG_PROP(k3);
-  RN_GPUI_COPY_SVG_PROP(k4);
-  RN_GPUI_COPY_SVG_PROP(dx);
-  RN_GPUI_COPY_SVG_PROP(dy);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(filterUnits);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(primitiveUnits);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(result);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(in1);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(in2);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(mode);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(type);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(values);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(operator1);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(k1);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(k2);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(k3);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(k4);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(dx);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(dy);
+  // Keep edgeMode (Props.h defaults to "none", SVG defaults to "duplicate")
+  // and stdDeviationX/Y (Rust falls back Y to X and skips both if X is absent).
   RN_GPUI_COPY_SVG_PROP(edgeMode);
-  RN_GPUI_COPY_SVG_PROP(floodColor);
-  RN_GPUI_COPY_SVG_PROP(floodOpacity);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(floodColor);
+  RN_GPUI_COPY_SVG_OPACITY(floodOpacity);
   RN_GPUI_COPY_SVG_PROP(stdDeviationX);
   RN_GPUI_COPY_SVG_PROP(stdDeviationY);
-  RN_GPUI_COPY_SVG_PROP(nodes);
+  RN_GPUI_COPY_SVG_NON_DEFAULT(nodes);
+#undef RN_GPUI_COPY_SVG_PAINT_PROP_NON_NULL
+#undef RN_GPUI_COPY_SVG_PAINT_PROP
+#undef RN_GPUI_COPY_SVG_OPACITY
+#undef RN_GPUI_COPY_SVG_NON_DEFAULT
+#undef RN_GPUI_COPY_SVG_PROP_IF
 #undef RN_GPUI_COPY_SVG_PROP
   return result;
 }
