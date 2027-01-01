@@ -119,4 +119,40 @@ describe('the shipped patches', () => {
       files.get('worklets/WorkletRuntime/WorkletRuntimeDecorator.cpp'),
     ).toContain('rt.queueMicrotask');
   });
+
+  test('reanimated patch routes handleRawEvent flush through maybeFlushUIUpdatesQueueFunction', () => {
+    const source = path.join(
+      root,
+      'node_modules/react-native-reanimated/Common/cpp',
+    );
+    const patchPath = path.join(
+      root,
+      'modules/reanimated/desktop/patches/react-native-reanimated-4.7.1.patch',
+    );
+    const files = new Map(
+      parsePatch(fs.readFileSync(patchPath, 'utf8')).map(file => [
+        file.path,
+        applyHunks(
+          fs.readFileSync(path.join(source, file.path), 'utf8'),
+          file.hunks,
+          file.path,
+        ),
+      ]),
+    );
+
+    const proxyHeader = files.get(
+      'reanimated/NativeModules/ReanimatedModuleProxy.h',
+    );
+    const proxySource = files.get(
+      'reanimated/NativeModules/ReanimatedModuleProxy.cpp',
+    );
+    expect(proxyHeader).toContain(
+      'MaybeFlushUIUpdatesQueueFunction maybeFlushUIUpdatesQueueFunction_;',
+    );
+    expect(proxySource).toContain(
+      'maybeFlushUIUpdatesQueueFunction_(platformDepMethodsHolder.maybeFlushUIUpdatesQueueFunction)',
+    );
+    expect(proxySource).toContain('if (maybeFlushUIUpdatesQueueFunction_) {');
+    expect(proxySource).toContain('maybeFlushUIUpdatesQueueFunction_();');
+  });
 });

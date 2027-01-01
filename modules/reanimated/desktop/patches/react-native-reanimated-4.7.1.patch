@@ -457,7 +457,30 @@
  #else
  constexpr bool shouldUseSynchronousUpdatesInPerformOperations() {
    return false;
-@@ -1089,11 +1094,11 @@ void ReanimatedModuleProxy::writeSynchronousPropsToViews(const UpdatesBatch &syn
+@@ -204,7 +209,8 @@ ReanimatedModuleProxy::ReanimatedModuleProxy(
+ #endif // ANDROID
+       synchronousWritesTracker_(makeSynchronousWritesTracker()),
+       subscribeForKeyboardEventsFunction_(platformDepMethodsHolder.subscribeForKeyboardEvents),
+-      unsubscribeFromKeyboardEventsFunction_(platformDepMethodsHolder.unsubscribeFromKeyboardEvents) {
++      unsubscribeFromKeyboardEventsFunction_(platformDepMethodsHolder.unsubscribeFromKeyboardEvents),
++      maybeFlushUIUpdatesQueueFunction_(platformDepMethodsHolder.maybeFlushUIUpdatesQueueFunction) {
+   // Add registries in order of their priority (from the lowest to the
+   // highest). CSS transitions should be overriden by animated style
+   // animations; animated style animations should be overriden by CSS
+@@ -740,7 +746,11 @@ bool ReanimatedModuleProxy::handleRawEvent(const RawEvent &rawEvent, double curr
+   // (res == true), but for now handleEvent always returns false. Thankfully,
+   // performOperations does not trigger a lot of code if there is nothing to
+   // be done so this is fine for now.
+-  performOperations();
++  if (maybeFlushUIUpdatesQueueFunction_) {
++    maybeFlushUIUpdatesQueueFunction_();
++  } else {
++    performOperations();
++  }
+   return res;
+ }
+ 
+@@ -1089,11 +1099,11 @@ void ReanimatedModuleProxy::writeSynchronousPropsToViews(const UpdatesBatch &syn
    }
  #endif // ANDROID
  
@@ -471,6 +494,16 @@
  }
  
  void ReanimatedModuleProxy::requestFlushRegistry() {
+--- a/reanimated/NativeModules/ReanimatedModuleProxy.h
++++ b/reanimated/NativeModules/ReanimatedModuleProxy.h
+@@ -280,6 +280,7 @@ class ReanimatedModuleProxy : public std::enable_shared_from_this<ReanimatedModu
+ 
+   const KeyboardEventSubscribeFunction subscribeForKeyboardEventsFunction_;
+   const KeyboardEventUnsubscribeFunction unsubscribeFromKeyboardEventsFunction_;
++  const MaybeFlushUIUpdatesQueueFunction maybeFlushUIUpdatesQueueFunction_;
+ 
+ #ifndef NDEBUG
+   SingleInstanceChecker<ReanimatedModuleProxy> singleInstanceChecker_;
 --- a/reanimated/Tools/FeatureFlags.h
 +++ b/reanimated/Tools/FeatureFlags.h
 @@ -1,5 +1,6 @@

@@ -60,3 +60,32 @@ test('native gestures update UI worklets while JS is busy', async () => {
   expect(after.frame.x).toBeGreaterThan(before.frame.x + 100);
   expect(after.frame.y).toBeGreaterThan(before.frame.y + 30);
 });
+
+test('rapid pan moves coalesce to the final position and settle cleanly on release', async () => {
+  await launch('GestureFixture');
+  const before = (await app.query('testID', 'gesture-pan', true))[0];
+  const origin = {
+    x: before.frame.x + before.frame.width / 2,
+    y: before.frame.y + before.frame.height / 2,
+  };
+  await app.mouseDown(origin);
+  try {
+    for (let step = 1; step <= 12; step++) {
+      await app.mouseMove({
+        x: origin.x + step * 15,
+        y: origin.y + step * 4,
+      });
+    }
+  } finally {
+    await app.mouseUp({
+      x: origin.x + 12 * 15,
+      y: origin.y + 12 * 4,
+    });
+  }
+  await app.waitForIdle();
+  const after = (await app.query('testID', 'gesture-pan', true))[0];
+  expect(Math.abs(after.frame.x - before.frame.x - 180)).toBeLessThanOrEqual(2);
+  expect(Math.abs(after.frame.y - before.frame.y - 48)).toBeLessThanOrEqual(2);
+  const idle = await app.idleStatus();
+  expect(idle.idle).toBe(true);
+});

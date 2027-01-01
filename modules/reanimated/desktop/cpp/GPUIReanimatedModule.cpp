@@ -27,18 +27,19 @@ using reanimated::PlatformDepMethodsHolder;
 using reanimated::ReanimatedModuleProxy;
 
 PlatformDepMethodsHolder platformMethods(
-    const std::shared_ptr<std::weak_ptr<ReanimatedModuleProxy>>& proxyHolder) {
+    const std::shared_ptr<std::weak_ptr<ReanimatedModuleProxy>>& proxyHolder,
+    const std::weak_ptr<gpui_worklets::Module>& weakWorklets) {
   PlatformDepMethodsHolder methods;
-  methods.requestRender = [](std::function<void(const double)> callback) {
-    static std::atomic<uint64_t> requests{0};
-    const auto count = ++requests;
-    if (animationTracingEnabled() && (count <= 5 || count % 60 == 0)) {
-      LOG(INFO) << "[gpui-reanimated] requestRender count=" << count;
-    }
-    auto module = gpui_worklets::currentModule();
-    if (module)
-      module->requestAnimationFrame(std::move(callback));
-  };
+  methods.requestRender =
+      [weakWorklets](std::function<void(const double)> callback) {
+        static std::atomic<uint64_t> requests{0};
+        const auto count = ++requests;
+        if (animationTracingEnabled() && (count <= 5 || count % 60 == 0)) {
+          LOG(INFO) << "[gpui-reanimated] requestRender count=" << count;
+        }
+        if (auto module = weakWorklets.lock())
+          module->requestAnimationFrame(std::move(callback));
+      };
   methods.synchronouslyUpdateUIPropsFunction = [](const int tag,
                                                   const folly::dynamic& props) {
     rngpui::gpui_synchronously_update_props(tag, props);
@@ -52,9 +53,12 @@ PlatformDepMethodsHolder platformMethods(
       [](int, int, int, std::function<void(double[], int)>) { return 0; };
   methods.unregisterSensor = [](int) {};
   methods.setGestureStateFunction = [](int, int) {};
-  methods.maybeFlushUIUpdatesQueueFunction = [proxyHolder] {
-    if (auto proxy = proxyHolder->lock()) {
-      proxy->performOperations();
+  methods.maybeFlushUIUpdatesQueueFunction = [proxyHolder, weakWorklets] {
+    if (proxyHolder->expired()) {
+      return;
+    }
+    if (auto module = weakWorklets.lock()) {
+      module->requestFlush();
     }
   };
   methods.attachPseudoSelector = [](facebook::react::Tag,
@@ -83,6 +87,12 @@ class Module final
   explicit Module(std::shared_ptr<facebook::react::CallInvoker> jsInvoker)
       : NativeReanimatedModuleSpec(std::move(jsInvoker)) {}
 
+  ~Module() override {
+    if (auto worklets = worklets_.lock()) {
+      worklets->clearAfterFrame(afterFrameToken_);
+    }
+  }
+
   bool installTurboModule(Runtime& runtime) {
     if (proxy_)
       return true;
@@ -98,7 +108,8 @@ class Module final
     // Retain only a weak reference so the decorated UI runtime cannot keep
     // the module alive after React Native tears it down.
     auto proxyHolder = std::make_shared<std::weak_ptr<ReanimatedModuleProxy>>();
-    auto methods = platformMethods(proxyHolder);
+    std::weak_ptr<gpui_worklets::Module> weakWorklets = worklets;
+    auto methods = platformMethods(proxyHolder, weakWorklets);
     proxy_ = std::make_shared<ReanimatedModuleProxy>(
         worklets->uiRuntime(),
         worklets->uiScheduler(),
@@ -107,9 +118,10 @@ class Module final
         methods,
         false);
     *proxyHolder = proxy_;
+    worklets_ = weakWorklets;
     // The platform runs the registries' pending updates after each frame's
     // animation callbacks, which is what applies a CSS transition or animation.
-    worklets->setAfterFrame(
+    afterFrameToken_ = worklets->setAfterFrame(
         [weak = std::weak_ptr<ReanimatedModuleProxy>(proxy_)] {
           if (auto proxy = weak.lock()) {
             proxy->performOperations();
@@ -157,6 +169,8 @@ class Module final
     return true;
   }
 
+  std::weak_ptr<gpui_worklets::Module> worklets_;
+  uint64_t afterFrameToken_{0};
   std::shared_ptr<ReanimatedModuleProxy> proxy_;
   std::shared_ptr<const facebook::react::EventListener> eventListener_;
 };

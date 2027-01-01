@@ -4,6 +4,7 @@ All notable changes to `@react-native-gpui/worklets` are listed here. Each versi
 
 ## Unreleased
 
+- Adds a frame-coalesced `requestFlush()` path on `gpui_worklets::Module` (`FrameScheduler`) so UI prop flushes defer to the next display frame, run `afterFrame` when callbacks or a pending flush ran, stop requesting frames once idle, report pending flush work to the test driver, and tear down cleanly without use-after-free.
 - Creates worklet runtimes through `rngpui::activeJsEngine().makeSecondaryRuntime(...)` when the active JS engine provides it, falling back to Hermes only when `@react-native-gpui/hermes` is linked (`WORKLETS_USE_HERMES=1`), so V8-only builds compile and run with zero Hermes headers or libraries.
 - Guards `UnpackerLoader`'s debug `evalWithSourceMap` path and provides a `queueMicrotask` / `HermesInternal.enqueueJob` bridge backed by `jsi::Runtime::queueMicrotask` on non-Hermes worklet runtimes.
 

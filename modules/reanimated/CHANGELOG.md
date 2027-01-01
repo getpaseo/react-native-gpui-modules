@@ -4,6 +4,7 @@ All notable changes to `@react-native-gpui/reanimated` are listed here. Each ver
 
 ## Unreleased
 
+- Defers Reanimated UI prop flushes from `maybeFlushUIUpdatesQueueFunction` and `ReanimatedModuleProxy::handleRawEvent` through `gpui_worklets::Module::requestFlush()` so pointer-driven updates coalesce to at most one `performOperations()` pass per display frame instead of synchronously starving frames.
 - Builds with MSVC 14.51 (Visual Studio 18): the members of the resolvable transform interpolator are defined in the class body, since that compiler cannot match their out-of-line definitions.
 
 ## 4.7.0-alpha.1 - 2026-11-12

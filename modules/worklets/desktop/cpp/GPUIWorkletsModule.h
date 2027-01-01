@@ -1,5 +1,7 @@
 #pragma once
 
+#include "GPUIFrameScheduler.h"
+
 #include <GPUIWorkletsSpec.h>
 #include <ReactCommon/CallInvoker.h>
 #include <ReactCommon/TurboModule.h>
@@ -9,10 +11,9 @@
 #include <worklets/Tools/RNRuntimeStatus.h>
 #include <worklets/Tools/UIScheduler.h>
 
+#include <cstdint>
 #include <functional>
 #include <memory>
-#include <mutex>
-#include <vector>
 
 namespace gpui_worklets {
 bool isOnMainThread();
@@ -20,14 +21,27 @@ void noteMainThread();
 
 class Module final : public facebook::react::NativeWorkletsModuleSpec<Module> {
  public:
-  explicit Module(std::shared_ptr<facebook::react::CallInvoker> jsInvoker);
+  explicit Module(
+      std::shared_ptr<facebook::react::CallInvoker> jsInvoker,
+      uint64_t generation = 0);
   ~Module() override;
 
   void onFrame(double timestampMs);
   void requestAnimationFrame(std::function<void(double)> callback);
-  /// Runs after every frame's animation callbacks, as the display link's
-  /// handler does on iOS.
-  void setAfterFrame(std::function<void()> afterFrame);
+  /// Marks a UI prop flush pending and ensures the next display frame runs.
+  void requestFlush();
+  /// Records that a cross-thread UI job was queued and ensures a frame runs.
+  void noteUIJobScheduled();
+  /// Updates the test-driver pending RAF counter without clobbering pending
+  /// flush work.
+  void setPendingRafCount(uint64_t count);
+  /// Runs after every frame's animation callbacks or pending flush, as the
+  /// display link's handler does on iOS. Returns an ownership token that
+  /// `clearAfterFrame` checks so a stale module teardown cannot clear a newer
+  /// registration.
+  uint64_t setAfterFrame(std::function<void()> afterFrame);
+  void clearAfterFrame(uint64_t token);
+  void shutdown();
   std::shared_ptr<worklets::WorkletRuntime> uiRuntime() const;
   std::shared_ptr<worklets::UIScheduler> uiScheduler() const;
 
@@ -40,15 +54,15 @@ class Module final : public facebook::react::NativeWorkletsModuleSpec<Module> {
 
  private:
   void initialize(facebook::jsi::Runtime& runtime);
+  bool hasPendingUIJobs() const;
 
+  uint64_t generation_{0};
   std::shared_ptr<worklets::UIScheduler> uiScheduler_;
   std::shared_ptr<worklets::JSScheduler> jsScheduler_;
   std::shared_ptr<worklets::RNRuntimeStatus> runtimeStatus_;
   std::shared_ptr<worklets::WorkletsModuleProxyInitializer> initializer_;
   std::shared_ptr<worklets::WorkletsModuleProxy> proxy_;
-  std::mutex callbacksMutex_;
-  std::vector<std::function<void(double)>> frameCallbacks_;
-  std::function<void()> afterFrame_;
+  FrameScheduler scheduler_;
 };
 
 void onFrame(double timestampMs);

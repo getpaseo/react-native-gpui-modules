@@ -23,10 +23,32 @@ bool animationTracingEnabled() {
   return enabled;
 }
 
+bool testDriverEnabled() {
+  static const bool enabled = std::getenv("RN_GPUI_TEST_DRIVER") != nullptr;
+  return enabled;
+}
+
 std::mutex moduleMutex;
 std::weak_ptr<gpui_worklets::Module> moduleInstance;
+uint64_t activeGeneration = 0;
 std::atomic<uint64_t> workletFrames{0};
 std::atomic<uint64_t> workletRafRequests{0};
+
+void setWorkletsFramesRequested(uint64_t generation, bool needed) {
+  std::lock_guard<std::mutex> lock(moduleMutex);
+  if (activeGeneration != generation) {
+    return;
+  }
+  rngpui::requestFrames("worklets", needed);
+}
+
+void reportWorkletsPendingWork(uint64_t generation, uint64_t count) {
+  std::lock_guard<std::mutex> lock(moduleMutex);
+  if (activeGeneration != generation) {
+    return;
+  }
+  rngpui::reportPendingWork("worklets", count);
+}
 
 class GPUIScheduler final : public worklets::UIScheduler {
  protected:
@@ -35,6 +57,13 @@ class GPUIScheduler final : public worklets::UIScheduler {
   }
 
  public:
+  explicit GPUIScheduler(std::weak_ptr<gpui_worklets::Module> module)
+      : module_(std::move(module)) {}
+
+  bool hasPendingJobs() const {
+    return !uiJobs_.empty();
+  }
+
   void scheduleOnUI(std::function<void()> job) override {
     static std::atomic<uint64_t> scheduled{0};
     const auto count = ++scheduled;
@@ -47,8 +76,13 @@ class GPUIScheduler final : public worklets::UIScheduler {
       return;
     }
     UIScheduler::scheduleOnUI(std::move(job));
-    rngpui::requestFrames("worklets", true);
+    if (auto module = module_.lock()) {
+      module->noteUIJobScheduled();
+    }
   }
+
+ private:
+  std::weak_ptr<gpui_worklets::Module> module_;
 };
 
 worklets::RuntimeBindings::NativeLoggingHook nativeLoggingHook() {
@@ -92,29 +126,55 @@ void noteMainThread() {
   }
 }
 
-Module::Module(std::shared_ptr<facebook::react::CallInvoker> jsInvoker)
-    : NativeWorkletsModuleSpec(std::move(jsInvoker)) {}
+Module::Module(
+    std::shared_ptr<facebook::react::CallInvoker> jsInvoker,
+    uint64_t generation)
+    : NativeWorkletsModuleSpec(std::move(jsInvoker)),
+      generation_(generation),
+      scheduler_(FrameScheduler::Hooks{
+          .setFramesRequested =
+              [generation](bool needed) {
+                setWorkletsFramesRequested(generation, needed);
+              },
+          .reportPendingWork =
+              [generation](uint64_t count) {
+                reportWorkletsPendingWork(generation, count);
+              },
+          .hasPendingUIJobs = [this]() { return hasPendingUIJobs(); },
+          .isPendingWorkReportingEnabled = []() { return testDriverEnabled(); },
+      }) {}
 
 Module::~Module() {
-  rngpui::reportPendingWork("worklets", 0);
-  rngpui::requestFrames("worklets", false);
+  shutdown();
   if (initializer_) {
     initializer_->invalidate();
   }
   std::lock_guard<std::mutex> lock(moduleMutex);
-  if (moduleInstance.lock().get() == this) {
+  if (activeGeneration == generation_) {
     moduleInstance.reset();
   }
+}
+
+void Module::shutdown() {
+  scheduler_.shutdown();
+}
+
+bool Module::hasPendingUIJobs() const {
+  if (!uiScheduler_) {
+    return false;
+  }
+  return static_cast<const GPUIScheduler*>(uiScheduler_.get())
+      ->hasPendingJobs();
 }
 
 void Module::initialize(facebook::jsi::Runtime& runtime) {
   if (initializer_)
     return;
-  uiScheduler_ = std::make_shared<GPUIScheduler>();
+  std::weak_ptr<Module> weakModule = shared_from_this();
+  uiScheduler_ = std::make_shared<GPUIScheduler>(weakModule);
   runtimeStatus_ = std::make_shared<worklets::RNRuntimeStatus>();
   jsScheduler_ = std::make_shared<worklets::JSScheduler>(
       runtime, jsInvoker_, [] { return true; });
-  std::weak_ptr<Module> weakModule = shared_from_this();
   auto runtimeBindings =
       std::make_shared<worklets::RuntimeBindings>(worklets::RuntimeBindings{
           .requestAnimationFrame =
@@ -169,16 +229,27 @@ void Module::requestAnimationFrame(std::function<void(double)> callback) {
   if (animationTracingEnabled() && count <= 5) {
     LOG(INFO) << "[gpui-worklets] requestAnimationFrame count=" << count;
   }
-  {
-    std::lock_guard<std::mutex> lock(callbacksMutex_);
-    frameCallbacks_.push_back(std::move(callback));
-  }
-  rngpui::requestFrames("worklets", true);
+  scheduler_.requestAnimationFrame(std::move(callback));
 }
 
-void Module::setAfterFrame(std::function<void()> afterFrame) {
-  std::lock_guard<std::mutex> lock(callbacksMutex_);
-  afterFrame_ = std::move(afterFrame);
+void Module::requestFlush() {
+  scheduler_.requestFlush();
+}
+
+void Module::noteUIJobScheduled() {
+  scheduler_.noteUIJobScheduled();
+}
+
+void Module::setPendingRafCount(uint64_t count) {
+  scheduler_.setPendingRafCount(count);
+}
+
+uint64_t Module::setAfterFrame(std::function<void()> afterFrame) {
+  return scheduler_.setAfterFrame(std::move(afterFrame));
+}
+
+void Module::clearAfterFrame(uint64_t token) {
+  scheduler_.clearAfterFrame(token);
 }
 
 void Module::onFrame(double timestampMs) {
@@ -211,44 +282,53 @@ void Module::onFrame(double timestampMs) {
          .stack = error.getStack(),
          .name = "WorkletsError"});
   };
-  try {
-    if (uiScheduler_)
-      uiScheduler_->triggerUI();
-  } catch (const facebook::jsi::JSError& error) {
-    reportError(error);
-  }
-  // Worklets has a perpetual native heartbeat even when its JS RAF queue is
-  // empty. Test synchronization observes application callbacks, not that beat.
-  if (std::getenv("RN_GPUI_TEST_DRIVER")) {
-    if (auto runtime = uiRuntime()) {
-      runtime->runSync([](facebook::jsi::Runtime& rt) {
-        auto global = rt.global();
-        if (!global.hasProperty(rt, "requestAnimationFrame") ||
-            (global.hasProperty(rt, "__gpuiTestRaf") &&
-             facebook::jsi::Value::strictEquals(
-                 rt,
-                 global.getProperty(rt, "requestAnimationFrame"),
-                 global.getProperty(rt, "__gpuiTestRaf"))))
-          return;
-        global.setProperty(
-            rt,
-            "__gpuiReportPendingRaf",
-            facebook::jsi::Function::createFromHostFunction(
-                rt,
-                facebook::jsi::PropNameID::forAscii(
-                    rt, "__gpuiReportPendingRaf"),
-                1,
-                [](facebook::jsi::Runtime&,
-                   const facebook::jsi::Value&,
-                   const facebook::jsi::Value* args,
-                   size_t count) {
-                  if (count == 1 && args[0].isNumber())
-                    rngpui::reportPendingWork(
-                        "worklets", static_cast<uint64_t>(args[0].getNumber()));
-                  return facebook::jsi::Value::undefined();
-                }));
-        rt.evaluateJavaScript(
-            std::make_shared<facebook::jsi::StringBuffer>(R"JS(
+  std::weak_ptr<Module> weakModule = shared_from_this();
+  size_t callbacksRan = 0;
+  scheduler_.runFrame(
+      [this, &reportError, weakModule]() {
+        try {
+          if (uiScheduler_)
+            uiScheduler_->triggerUI();
+        } catch (const facebook::jsi::JSError& error) {
+          reportError(error);
+        }
+        // Worklets has a perpetual native heartbeat even when its JS RAF queue
+        // is empty. Test synchronization observes application callbacks, not
+        // that beat.
+        if (testDriverEnabled()) {
+          if (auto runtime = uiRuntime()) {
+            runtime->runSync([weakModule](facebook::jsi::Runtime& rt) {
+              auto global = rt.global();
+              if (!global.hasProperty(rt, "requestAnimationFrame") ||
+                  (global.hasProperty(rt, "__gpuiTestRaf") &&
+                   facebook::jsi::Value::strictEquals(
+                       rt,
+                       global.getProperty(rt, "requestAnimationFrame"),
+                       global.getProperty(rt, "__gpuiTestRaf"))))
+                return;
+              global.setProperty(
+                  rt,
+                  "__gpuiReportPendingRaf",
+                  facebook::jsi::Function::createFromHostFunction(
+                      rt,
+                      facebook::jsi::PropNameID::forAscii(
+                          rt, "__gpuiReportPendingRaf"),
+                      1,
+                      [weakModule](
+                          facebook::jsi::Runtime&,
+                          const facebook::jsi::Value&,
+                          const facebook::jsi::Value* args,
+                          size_t count) {
+                        if (count == 1 && args[0].isNumber()) {
+                          if (auto module = weakModule.lock()) {
+                            module->setPendingRafCount(
+                                static_cast<uint64_t>(args[0].getNumber()));
+                          }
+                        }
+                        return facebook::jsi::Value::undefined();
+                      }));
+              rt.evaluateJavaScript(
+                  std::make_shared<facebook::jsi::StringBuffer>(R"JS(
           (() => {
             const raf = globalThis.requestAnimationFrame;
             const cancel = globalThis.cancelAnimationFrame;
@@ -268,43 +348,30 @@ void Module::onFrame(double timestampMs) {
             report();
           })();
         )JS"),
-            "gpui-test-raf.js");
+                  "gpui-test-raf.js");
+            });
+          }
+        }
+      },
+      [timestampMs, &reportError, &callbacksRan](
+          std::function<void(double)>& callback) {
+        ++callbacksRan;
+        try {
+          callback(timestampMs);
+        } catch (const facebook::jsi::JSError& error) {
+          reportError(error);
+        }
+      },
+      [&reportError](std::function<void()>& afterFrame) {
+        try {
+          afterFrame();
+        } catch (const facebook::jsi::JSError& error) {
+          reportError(error);
+        }
       });
-    }
-  }
-  std::vector<std::function<void(double)>> callbacks;
-  {
-    std::lock_guard<std::mutex> lock(callbacksMutex_);
-    callbacks.swap(frameCallbacks_);
-  }
-  if (animationTracingEnabled() && !callbacks.empty() &&
+  if (animationTracingEnabled() && callbacksRan > 0 &&
       (count <= 5 || count % 60 == 0)) {
-    LOG(INFO) << "[gpui-worklets] callbacks on frame=" << callbacks.size();
-  }
-  for (auto& callback : callbacks) {
-    try {
-      callback(timestampMs);
-    } catch (const facebook::jsi::JSError& error) {
-      reportError(error);
-    }
-  }
-  std::function<void()> afterFrame;
-  {
-    std::lock_guard<std::mutex> lock(callbacksMutex_);
-    afterFrame = afterFrame_;
-  }
-  if (afterFrame) {
-    try {
-      afterFrame();
-    } catch (const facebook::jsi::JSError& error) {
-      reportError(error);
-    }
-  }
-  {
-    std::lock_guard<std::mutex> lock(callbacksMutex_);
-    if (frameCallbacks_.empty()) {
-      rngpui::requestFrames("worklets", false);
-    }
+    LOG(INFO) << "[gpui-worklets] callbacks on frame=" << callbacksRan;
   }
 }
 
@@ -337,10 +404,24 @@ std::shared_ptr<facebook::react::TurboModule> createModule(
     std::shared_ptr<facebook::react::CallInvoker> jsInvoker) {
   if (name != Module::kModuleName)
     return nullptr;
-  auto module = std::make_shared<Module>(std::move(jsInvoker));
+  std::shared_ptr<Module> previous;
+  uint64_t generation = 0;
   {
     std::lock_guard<std::mutex> lock(moduleMutex);
-    moduleInstance = module;
+    previous = moduleInstance.lock();
+    generation = ++activeGeneration;
+    rngpui::reportPendingWork("worklets", 0);
+    rngpui::requestFrames("worklets", false);
+  }
+  if (previous) {
+    previous->shutdown();
+  }
+  auto module = std::make_shared<Module>(std::move(jsInvoker), generation);
+  {
+    std::lock_guard<std::mutex> lock(moduleMutex);
+    if (activeGeneration == generation) {
+      moduleInstance = module;
+    }
   }
   return module;
 }
