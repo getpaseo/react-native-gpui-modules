@@ -29,31 +29,51 @@ using rngpui::extension::RawPointerEvent;
 using rngpui::extension::RecognizedGesture;
 
 bool gestureTracingEnabled() {
-  return std::getenv("RN_GPUI_DEBUG_GESTURES") != nullptr;
+  static const bool enabled = std::getenv("RN_GPUI_DEBUG_GESTURES") != nullptr;
+  return enabled;
+}
+
+bool testDriverEnabled() {
+  static const bool enabled = std::getenv("RN_GPUI_TEST_DRIVER") != nullptr;
+  return enabled;
 }
 
 std::optional<float> optionalNumber(
     const folly::dynamic& object,
-    const char* key) {
+    const char* key,
+    std::optional<float> nullDefault = std::nullopt) {
   if (!object.isObject()) {
     return std::nullopt;
   }
   const auto* value = object.get_ptr(key);
-  if (value != nullptr && value->isNumber()) {
+  if (value == nullptr) {
+    return std::nullopt;
+  }
+  if (value->isNumber()) {
     return static_cast<float>(value->asDouble());
+  }
+  if (value->isNull()) {
+    return nullDefault;
   }
   return std::nullopt;
 }
 
 std::optional<bool> optionalBool(
     const folly::dynamic& object,
-    const char* key) {
+    const char* key,
+    std::optional<bool> nullDefault = std::nullopt) {
   if (!object.isObject()) {
     return std::nullopt;
   }
   const auto* value = object.get_ptr(key);
-  if (value != nullptr && value->isBool()) {
+  if (value == nullptr) {
+    return std::nullopt;
+  }
+  if (value->isBool()) {
     return value->asBool();
+  }
+  if (value->isNull()) {
+    return nullDefault;
   }
   return std::nullopt;
 }
@@ -79,12 +99,15 @@ GestureConfig parseConfig(const folly::dynamic& config) {
 }
 
 GestureConfigPatch parseConfigPatch(const folly::dynamic& config) {
+  const GestureConfig defaults;
   GestureConfigPatch patch;
-  patch.enabled = optionalBool(config, "enabled");
-  patch.minDist = optionalNumber(config, "minDist");
-  patch.minDurationMs = optionalNumber(config, "minDurationMs");
-  patch.maxDurationMs = optionalNumber(config, "maxDurationMs");
-  patch.maxDist = optionalNumber(config, "maxDist");
+  patch.enabled = optionalBool(config, "enabled", defaults.enabled);
+  patch.minDist = optionalNumber(config, "minDist", defaults.minDist);
+  patch.minDurationMs =
+      optionalNumber(config, "minDurationMs", defaults.minDurationMs);
+  patch.maxDurationMs =
+      optionalNumber(config, "maxDurationMs", defaults.maxDurationMs);
+  patch.maxDist = optionalNumber(config, "maxDist", defaults.maxDist);
   return patch;
 }
 
@@ -133,8 +156,7 @@ GestureEngine& gestureEngine() {
           [](uint64_t count) {
             rngpui::reportPendingWork("gesture-handler", count);
           },
-      .isPendingWorkReportingEnabled =
-          []() { return std::getenv("RN_GPUI_TEST_DRIVER") != nullptr; },
+      .isPendingWorkReportingEnabled = []() { return testDriverEnabled(); },
   });
   return engine;
 }

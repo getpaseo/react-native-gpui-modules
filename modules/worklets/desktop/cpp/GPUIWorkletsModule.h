@@ -21,7 +21,9 @@ void noteMainThread();
 
 class Module final : public facebook::react::NativeWorkletsModuleSpec<Module> {
  public:
-  explicit Module(std::shared_ptr<facebook::react::CallInvoker> jsInvoker);
+  explicit Module(
+      std::shared_ptr<facebook::react::CallInvoker> jsInvoker,
+      uint64_t generation = 0);
   ~Module() override;
 
   void onFrame(double timestampMs);
@@ -34,8 +36,12 @@ class Module final : public facebook::react::NativeWorkletsModuleSpec<Module> {
   /// flush work.
   void setPendingRafCount(uint64_t count);
   /// Runs after every frame's animation callbacks or pending flush, as the
-  /// display link's handler does on iOS.
-  void setAfterFrame(std::function<void()> afterFrame);
+  /// display link's handler does on iOS. Returns an ownership token that
+  /// `clearAfterFrame` checks so a stale module teardown cannot clear a newer
+  /// registration.
+  uint64_t setAfterFrame(std::function<void()> afterFrame);
+  void clearAfterFrame(uint64_t token);
+  void shutdown();
   std::shared_ptr<worklets::WorkletRuntime> uiRuntime() const;
   std::shared_ptr<worklets::UIScheduler> uiScheduler() const;
 
@@ -50,6 +56,7 @@ class Module final : public facebook::react::NativeWorkletsModuleSpec<Module> {
   void initialize(facebook::jsi::Runtime& runtime);
   bool hasPendingUIJobs() const;
 
+  uint64_t generation_{0};
   std::shared_ptr<worklets::UIScheduler> uiScheduler_;
   std::shared_ptr<worklets::JSScheduler> jsScheduler_;
   std::shared_ptr<worklets::RNRuntimeStatus> runtimeStatus_;

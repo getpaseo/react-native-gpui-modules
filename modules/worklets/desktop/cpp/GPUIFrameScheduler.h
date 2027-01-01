@@ -46,12 +46,25 @@ class FrameScheduler {
     setFramesRequestedLocked(true);
   }
 
-  void setAfterFrame(std::function<void()> afterFrame) {
+  uint64_t setAfterFrame(std::function<void()> afterFrame) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (shutDown_) {
-      return;
+      return 0;
     }
     afterFrame_ = std::move(afterFrame);
+    afterFrameToken_ = afterFrame_ ? ++nextAfterFrameToken_ : 0;
+    return afterFrameToken_;
+  }
+
+  void clearAfterFrame(uint64_t token) {
+    if (token == 0) {
+      return;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (afterFrameToken_ == token) {
+      afterFrame_ = nullptr;
+      afterFrameToken_ = 0;
+    }
   }
 
   void setPendingRafCount(uint64_t count) {
@@ -64,7 +77,6 @@ class FrameScheduler {
   }
 
   void runFrame(
-      double /*timestampMs*/,
       const std::function<void()>& preFrame,
       const std::function<void(std::function<void(double)>&)>& invokeCallback,
       const std::function<void(std::function<void()>&)>& invokeAfterFrame) {
@@ -127,6 +139,7 @@ class FrameScheduler {
     pendingRafCount_ = 0;
     frameCallbacks_.clear();
     afterFrame_ = nullptr;
+    afterFrameToken_ = 0;
     lastReportedPendingWork_ = 0;
     if (hooks_.reportPendingWork) {
       hooks_.reportPendingWork(0);
@@ -168,6 +181,8 @@ class FrameScheduler {
   bool framesRequested_{false};
   uint64_t pendingRafCount_{0};
   uint64_t lastReportedPendingWork_{0};
+  uint64_t nextAfterFrameToken_{0};
+  uint64_t afterFrameToken_{0};
   std::vector<std::function<void(double)>> frameCallbacks_;
   std::function<void()> afterFrame_;
 };

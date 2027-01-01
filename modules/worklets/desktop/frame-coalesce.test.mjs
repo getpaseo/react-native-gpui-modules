@@ -176,7 +176,6 @@ struct HostHarness {
       gestures.onFrame();
     }
     scheduler.runFrame(
-        timestampMs,
         preFrame,
         [timestampMs](std::function<void(double)>& cb) { cb(timestampMs); },
         [](std::function<void()>& after) { after(); });
@@ -424,6 +423,112 @@ void testTeardownAndDropSafety() {
          host2.pendingWorkByOwner.end());
 }
 
+void testMultiFrameBurstCoalescesFlushCount() {
+  HostHarness host;
+  host.gestures.createHandler(1, "Pan", GestureConfig{});
+  host.gestures.attachHandler(1, 100, 1);
+
+  host.sendPointer({{100}, 0.0f, 0.0f, kPhaseBegin, 100.0});
+  for (int i = 1; i <= 10; ++i) {
+    host.sendPointer(
+        {{100}, static_cast<float>(i * 10), 0.0f, kPhaseMove, 100.0 + i});
+  }
+  assert(host.workletUpdates == 0);
+  assert(host.performOperationsCalls == 0);
+
+  host.runHostFrame(116.0);
+  assert(host.workletUpdates == 1);
+  assert(host.performOperationsCalls == 1);
+  assert(std::fabs(host.latestCommittedTranslationX - 100.0f) < 0.001f);
+
+  for (int i = 11; i <= 20; ++i) {
+    host.sendPointer(
+        {{100}, static_cast<float>(i * 10), 0.0f, kPhaseMove, 110.0 + i});
+  }
+  assert(host.workletUpdates == 1);
+  assert(host.performOperationsCalls == 1);
+
+  host.runHostFrame(132.0);
+  assert(host.workletUpdates == 2);
+  assert(host.performOperationsCalls == 2);
+  assert(std::fabs(host.latestCommittedTranslationX - 200.0f) < 0.001f);
+  assert(!host.anyFrameRequested());
+  assert(host.totalPendingWork() == 0);
+}
+
+void testReloadOverlapPreservesActiveOwnerDemandAndAfterFrame() {
+  bool hostFramesRequested = false;
+  uint64_t hostPendingWork = 0;
+  uint64_t activeGeneration = 0;
+
+  auto makeHooks = [&](uint64_t generation) {
+    return FrameScheduler::Hooks{
+        .setFramesRequested =
+            [&, generation](bool needed) {
+              if (activeGeneration == generation) {
+                hostFramesRequested = needed;
+              }
+            },
+        .reportPendingWork =
+            [&, generation](uint64_t count) {
+              if (activeGeneration == generation) {
+                hostPendingWork = count;
+              }
+            },
+        .hasPendingUIJobs = []() { return false; },
+        .isPendingWorkReportingEnabled = []() { return true; },
+    };
+  };
+
+  // Generation 1 (W1 + R1) becomes active and requests frames.
+  const uint64_t gen1 = ++activeGeneration;
+  FrameScheduler w1(makeHooks(gen1));
+  int r1Flushes = 0;
+  const uint64_t r1Token = w1.setAfterFrame([&]() { ++r1Flushes; });
+  w1.requestFlush();
+  assert(hostFramesRequested);
+  assert(hostPendingWork == 1);
+
+  // Reload installs Generation 2 (W2 + R2) before W1/R1 finish destroying.
+  const uint64_t gen2 = ++activeGeneration;
+  hostPendingWork = 0;
+  hostFramesRequested = false;
+  FrameScheduler w2(makeHooks(gen2));
+  int r2Flushes = 0;
+  const uint64_t r2Token = w2.setAfterFrame([&]() { ++r2Flushes; });
+  w2.requestFlush();
+  assert(hostFramesRequested);
+  assert(hostPendingWork == 1);
+
+  // Even a stale token clear against W2 cannot clobber R2's afterFrame.
+  w2.clearAfterFrame(r1Token + 999);
+  // Stale R1 teardown clears only its own registration on W1.
+  w1.clearAfterFrame(r1Token);
+  // Stale W1 teardown must not clear W2's global host frame demand or pending work.
+  w1.shutdown();
+  assert(hostFramesRequested);
+  assert(hostPendingWork == 1);
+
+  // W2 still runs R2's afterFrame and drains cleanly.
+  w2.runFrame(
+      nullptr,
+      [](std::function<void(double)>& cb) { cb(16.0); },
+      [](std::function<void()>& after) { after(); });
+  assert(r1Flushes == 0);
+  assert(r2Flushes == 1);
+  assert(!hostFramesRequested);
+  assert(hostPendingWork == 0);
+
+  // Active R2 clearAfterFrame removes its own callback cleanly.
+  w2.clearAfterFrame(r2Token);
+  w2.requestFlush();
+  w2.runFrame(
+      nullptr,
+      [](std::function<void(double)>& cb) { cb(32.0); },
+      [](std::function<void()>& after) { after(); });
+  assert(r2Flushes == 1);
+}
+
 void testTwoIndependentInstancesDoNotInterfere() {
   HostHarness a;
   HostHarness b;
@@ -446,12 +551,14 @@ void testTwoIndependentInstancesDoNotInterfere() {
 
 int main() {
   testRapidPanMovesCoalesceToSingleFrameWithLatestCoords();
+  testMultiFrameBurstCoalescesFlushCount();
   testImmediateTerminalFlushOnEnd();
   testImmediateTerminalFlushOnCancel();
   testJsThreadPanCoalescingAndTapAndLongPressPreserved();
   testReentrantFlushAndPendingWorkCombination();
   testQueuedUIJobsPreventPrematureIdleStop();
   testTeardownAndDropSafety();
+  testReloadOverlapPreservesActiveOwnerDemandAndAfterFrame();
   testTwoIndependentInstancesDoNotInterfere();
   std::cout << "ok\n";
   return 0;
@@ -462,12 +569,24 @@ function findCppCompiler() {
   for (const candidate of ['c++', 'clang++', 'g++']) {
     try {
       execFileSync(candidate, ['--version'], { stdio: 'ignore' });
-      return candidate;
+      return { kind: 'posix', command: candidate };
     } catch {
       // try next
     }
   }
-  throw new Error('No C++ compiler found in PATH (tried c++, clang++, g++)');
+  if (process.platform === 'win32') {
+    try {
+      execFileSync('cl', [], { stdio: 'ignore' });
+      return { kind: 'msvc', command: 'cl' };
+    } catch {
+      // fall through
+    }
+  }
+  throw new Error(
+    process.platform === 'win32'
+      ? 'No C++ compiler found in PATH (tried c++, clang++, g++, cl)'
+      : 'No C++ compiler found in PATH (tried c++, clang++, g++)',
+  );
 }
 
 describe('frame-coalesced flush and pan gesture engine (native C++)', () => {
@@ -483,21 +602,32 @@ describe('frame-coalesced flush and pan gesture engine (native C++)', () => {
         process.platform === 'win32' ? 'test.exe' : 'test',
       );
       fs.writeFileSync(srcPath, CPP_TEST_SOURCE, 'utf8');
-      execFileSync(
-        compiler,
-        [
-          '-std=c++20',
-          '-Wall',
-          '-Wextra',
-          '-Werror',
-          `-I${workletsCppDir}`,
-          `-I${gestureCppDir}`,
-          srcPath,
-          '-o',
-          binPath,
-        ],
-        { stdio: 'pipe' },
-      );
+      const args =
+        compiler.kind === 'msvc'
+          ? [
+              '/nologo',
+              '/std:c++20',
+              '/EHsc',
+              '/W4',
+              '/WX',
+              `/I${workletsCppDir}`,
+              `/I${gestureCppDir}`,
+              srcPath,
+              `/Fo:${path.join(tmpDir, 'test.obj')}`,
+              `/Fe:${binPath}`,
+            ]
+          : [
+              '-std=c++20',
+              '-Wall',
+              '-Wextra',
+              '-Werror',
+              `-I${workletsCppDir}`,
+              `-I${gestureCppDir}`,
+              srcPath,
+              '-o',
+              binPath,
+            ];
+      execFileSync(compiler.command, args, { stdio: 'pipe' });
       const output = execFileSync(binPath, [], { encoding: 'utf8' });
       expect(output.trim()).toBe('ok');
     } finally {
