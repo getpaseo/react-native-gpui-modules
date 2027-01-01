@@ -2,6 +2,10 @@
 
 All notable changes to `@react-native-gpui/gesture-handler` are listed here. Each version's section becomes the notes of its GitHub release.
 
+## Unreleased
+
+- Coalesces active Pan `Phase::Move` events to at most one update per display frame with the latest pointer coordinates, while flushing immediately on `Phase::End` and `Phase::Cancel` so quick flicks and final drag positions are never dropped.
+
 ## 3.3.0-alpha.1 - 2026-11-12
 
 - A gesture whose callbacks run on the JS thread (`runOnJS(true)`, or a handler from the old API) receives its events. They were sent to its view, where only worklet callbacks listen, so a sheet dragged by such a gesture did not move.

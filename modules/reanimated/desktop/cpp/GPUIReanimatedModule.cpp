@@ -53,8 +53,11 @@ PlatformDepMethodsHolder platformMethods(
   methods.unregisterSensor = [](int) {};
   methods.setGestureStateFunction = [](int, int) {};
   methods.maybeFlushUIUpdatesQueueFunction = [proxyHolder] {
-    if (auto proxy = proxyHolder->lock()) {
-      proxy->performOperations();
+    if (proxyHolder->expired()) {
+      return;
+    }
+    if (auto module = gpui_worklets::currentModule()) {
+      module->requestFlush();
     }
   };
   methods.attachPseudoSelector = [](facebook::react::Tag,
@@ -82,6 +85,12 @@ class Module final
  public:
   explicit Module(std::shared_ptr<facebook::react::CallInvoker> jsInvoker)
       : NativeReanimatedModuleSpec(std::move(jsInvoker)) {}
+
+  ~Module() override {
+    if (auto worklets = gpui_worklets::currentModule()) {
+      worklets->setAfterFrame(nullptr);
+    }
+  }
 
   bool installTurboModule(Runtime& runtime) {
     if (proxy_)
